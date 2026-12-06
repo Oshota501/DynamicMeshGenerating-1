@@ -25,6 +25,7 @@ export default defineConfig({
         wall: resolve(here, 'wall.html'),
         spheres: resolve(here, 'spheres.html'),
         blackhole: resolve(here, 'blackhole.html'),
+        grassland: resolve(here, 'grassland.html'),
       },
     },
   },

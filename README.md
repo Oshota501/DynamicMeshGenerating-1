@@ -100,7 +100,7 @@ renderer.setAnimationLoop((timeMs) => {
 
 ## サンプル
 
-`examples/` に WebGPU 対応ブラウザーで動く 4 つのサンプルがあります。
+`examples/` に WebGPU 対応ブラウザーで動く 5 つのサンプルがあります。
 
 ```sh
 npm install
@@ -113,6 +113,7 @@ npm run examples   # http://localhost:5173/ を開く
 | ハイトマップを編集できる壁 | `wall.html` | 平らな壁に 1 秒ごとにブラシの編集が `patchHeightMap()` → `setProfile()` で反映され、編集した箇所だけ盛り上がる／へこむ。クリックで凸、Shift+クリックで凹を追加できる。 |
 | 融合して分離する二つの球 | `spheres.html` | `fromSdf()` と `smoothUnion` による二つの球が近づいて一つの表面につながり、離れると再び二つに分かれる。 |
 | ブラックホール | `blackhole.html` | シュワルツシルト・ブラックホールの影（事象の地平面）と、その周りを回る降着円盤。円盤の奥側が光の曲がりで影の上下に回り込んで見え、背景の星は影の周りで円弧状に引き伸ばされる。円盤のガス密度は `xz` 高さ場の `DynamicMeshGenerator` で毎フレーム生成する。 |
+| 颯爽とした草原 | `grassland.html` | ハイトマップから生成した緑の丘を、風になびく草の葉が覆う。大気散乱の青空にボリュームの積雲が流れ、丘に雲の影を落とす。4K／8K の PNG を保存できる（[詳細](examples/README.md#草原のサンプル)）。 |
 
 対応ブラウザー: WebGPU が有効なブラウザー（Chrome / Edge 113 以降、Safari 26 以降、Firefox 141 以降の Windows 版など）。WebGPU が使えない場合はページにメッセージを表示します。URL に `?t=2` のように時刻を付けると、その時刻で止まった状態を表示します。
 
@@ -158,3 +159,9 @@ npm run capture             # docs/images/ に PNG と GIF を書き出す（sea
 | ブラックホール | 斜め上から（`?elevation=35`） | 背景を経緯線にした確認用表示（`?sky=grid`） |
 | --- | --- | --- |
 | ![ブラックホール](docs/images/blackhole.png) | ![斜め上から見たブラックホール](docs/images/blackhole-above.png) | ![経緯線の背景で見た重力レンズ](docs/images/blackhole-grid.png) |
+
+| 草原（8K で書き出して縮小） |
+| --- |
+| ![青空と緑の丘の草原](docs/images/grassland.jpg) |
+
+草原の画像は重いため `npm run capture` の対象外です。実際の GPU で `grassland.html?t=12` を開き、「Save 8K PNG」で書き出したものを縮小しています。
