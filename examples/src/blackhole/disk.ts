@@ -1,7 +1,8 @@
 /**
  * The accretion disk surface: a `DynamicMeshGenerator` height field whose relief is the gas density.
  * Each frame the GPU moves its vertices, and the mesh is drawn from straight above into a texture
- * that the ray tracer reads wherever bent light crosses the disk plane.
+ * that the ray tracer reads wherever bent light crosses the disk plane. Each texel stores the height
+ * that `DynamicMeshGenerator.sampleHeight()` reads in the fragment shader.
  *
  * @packageDocumentation
  */
@@ -13,7 +14,7 @@ import { ISCO_RADIUS } from './physics.js'
 import { rotateY, type TslNode } from './shading.js'
 
 /** TSL builders, untyped (see {@link TslNode}). */
-const { abs, clamp, float, fract, texture, vec2, vec4 } = TSL as TslNode
+const { abs, clamp, float, fract, positionLocal, texture, vec2, vec4 } = TSL as TslNode
 
 /** Inner edge of the disk in `r_s`: the innermost stable circular orbit. */
 export const DISK_INNER_RADIUS = ISCO_RADIUS
@@ -143,10 +144,10 @@ export class AccretionDisk {
       surface: { orientation: 'xz', size: [size, size], segments: [256, 256] },
       profile: diskProfile(),
     })
-    // The library writes positions on the GPU; carry the generated height to the fragment stage and store it.
-    const material = this.surface.material as TslNode
-    const height = material.positionNode.y.toVarying('vDiskHeight')
-    material.fragmentNode = vec4(height, 0, 0, 1)
+    // Each texel stores the library's height at its point of the disk plane: `sampleHeight()` evaluates
+    // the same waves, map and time as the generated vertices, directly in this fragment shader.
+    const { height } = this.surface.sampleHeight(positionLocal.x, positionLocal.z)
+    this.surface.material.fragmentNode = vec4(height, 0, 0, 1)
     this.scene.add(this.surface)
 
     this.target = new RenderTarget(resolution, resolution, {

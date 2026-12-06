@@ -6,12 +6,13 @@
  *   triangulated every frame with Marching Tetrahedra and drawn indirectly, so surfaces can merge and split.
  *
  * Both are created as {@link DynamicMeshGenerator} instances. Call `tick(timeSeconds)` every frame before rendering.
+ * Shaders can read a height field mesh's heights directly with {@link DynamicMeshGenerator.sampleHeight}.
  *
  * @packageDocumentation
  */
 
 export { DynamicMeshGenerator, validateGridSurface } from './dynamic-mesh/index.js'
-export type { DynamicMeshGeneratorOptions, GridSurface } from './dynamic-mesh/index.js'
+export type { DynamicMeshGeneratorOptions, FloatNodeInput, GridSurface, HeightFieldSample } from './dynamic-mesh/index.js'
 export { evaluateSdf, sdfStructureKey, validateBounds, validateSdfNode } from './field/index.js'
 export type {
   BooleanNode,

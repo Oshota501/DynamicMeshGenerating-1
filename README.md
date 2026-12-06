@@ -95,7 +95,8 @@ renderer.setAnimationLoop((timeMs) => {
 })
 ```
 
-- 公開 API: `DynamicMeshGenerator`（`new` / `fromSdf` / `setProfile` / `setField` / `tick` / `dispose`）、`patchHeightMap`、型（`SdfNode`、`HeightProfile` など）。CPU で同じ式を評価する `evaluateSdf` / `evaluateHeight` と、検証関数 `validateSdfNode` / `validateHeightProfile` も公開しています。
+- 公開 API: `DynamicMeshGenerator`（`new` / `fromSdf` / `setProfile` / `setField` / `tick` / `sampleHeight` / `dispose`）、`patchHeightMap`、型（`SdfNode`、`HeightProfile` など）。CPU で同じ式を評価する `evaluateSdf` / `evaluateHeight` と、検証関数 `validateSdfNode` / `validateHeightProfile` も公開しています。
+- シェーダーから高さ場を読む: `mesh.sampleHeight(u, v)` が高さ・勾配・法線の TSL ノード（`Node<'float'>` など）を返します。草を地形に沿って置く、海を波の高さで塗り分けるといった処理を CPU への読み戻しなしで書けます（[詳細](docs/dynamic-mesh.md#シェーダーから高さを読む)）。
 - 不正な値は `RangeError`、初期化前のレンダラー・WebGL バックエンド・解放済みメッシュへの操作は `Error` です。詳細は下の目次の各ドキュメントを参照してください。
 
 ## サンプル
@@ -140,7 +141,7 @@ npm run capture             # docs/images/ に PNG と GIF を書き出す（sea
 
 1. [形状データと SDF](docs/field.md) — 基本形状、変換、合成、単位、符号
 2. [高さ場の API](docs/height-field.md) — 波の設定、ハイトマップの部分編集、壁と海の座標
-3. [DynamicMeshGenerator の API](docs/dynamic-mesh.md) — 初期化、高さ場と SDF の生成方法、更新と解放
+3. [DynamicMeshGenerator の API](docs/dynamic-mesh.md) — 初期化、高さ場と SDF の生成方法、シェーダーからの高さの参照、更新と解放
 4. [SDF からのメッシュ生成](docs/sdf-mesh.md) — 3D 格子、三角形化、GPU バッファー、間接描画
 5. [用途別の対応範囲](docs/use-cases.md) — 水面、草原、液体、煙や雲、メッシュ破壊
 6. [npm 配布要件](docs/distribution.md) — GitHub からのインストール、パッケージ構成、受け入れ確認

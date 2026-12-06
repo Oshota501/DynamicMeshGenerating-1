@@ -1,7 +1,8 @@
 /**
  * Rolling hills. A height map is built on the CPU from noise and a few broad domes, and
  * `DynamicMeshGenerator` turns it into a grid whose vertices and normals are computed on the GPU.
- * The same samples are uploaded as a texture so that the grass can be planted exactly on the surface.
+ * The grass reads the same heights on the GPU with `DynamicMeshGenerator.sampleHeight()`, so every
+ * blade stands exactly on the surface without a second copy of the height map.
  *
  * @packageDocumentation
  */
@@ -10,21 +11,15 @@ import { DataTexture, FloatType, NearestFilter, RedFormat, RepeatWrapping, type 
 import {
   Fn,
   cameraPosition,
-  clamp,
   dot,
   float,
-  floor,
-  int,
-  ivec2,
   length,
   max,
-  min,
   mix,
   normalWorld,
   positionWorld,
   pow,
   smoothstep,
-  textureLoad,
   vec2,
   vec3,
 } from 'three/tsl'
@@ -102,8 +97,6 @@ export class Terrain {
   readonly mesh: DynamicMeshGenerator
   /** The height map given to the library. */
   readonly heightMap: HeightMap
-  /** Height samples as a float texture for the grass shaders. */
-  readonly texture: DataTexture
 
   /**
    * Builds the height map and the mesh. Call {@link Terrain.shade} afterwards to set its material.
@@ -118,12 +111,6 @@ export class Terrain {
       profile: { waves: [], heightMap: this.heightMap },
       color: 0xffffff,
     })
-    const [cols, rows] = this.heightMap.resolution
-    this.texture = new DataTexture(new Float32Array(this.heightMap.samples), cols, rows, RedFormat, FloatType)
-    this.texture.magFilter = NearestFilter
-    this.texture.minFilter = NearestFilter
-    this.texture.generateMipmaps = false
-    this.texture.needsUpdate = true
   }
 
   /**
@@ -191,30 +178,15 @@ export class Terrain {
   }
 
   /**
-   * TSL function `vec2 xz → float height` that reads the height texture with the same bilinear rule.
+   * TSL height of the terrain at a world point, read from the library mesh with
+   * `DynamicMeshGenerator.sampleHeight()`. The mesh sits at the origin unrotated, so world `(x, z)`
+   * are its surface coordinates `(u, v)`.
    *
-   * @returns The TSL function node.
+   * @param xz - TSL vec2 world `(x, z)` in metres.
+   * @returns TSL float height in metres.
    */
-  heightNode(): TslNode {
-    const { origin, size, resolution } = this.heightMap
-    const [cols, rows] = resolution
-    const tex = this.texture
-    return Fn(([xz]: TslNode[]) => {
-      const f = clamp(
-        xz.sub(vec2(origin[0], origin[1])).div(vec2(size[0], size[1])).mul(vec2(cols - 1, rows - 1)),
-        vec2(0),
-        vec2(cols - 1, rows - 1),
-      ).toVar()
-      const i = min(floor(f), vec2(cols - 2, rows - 2)).toVar()
-      const t = f.sub(i).toVar()
-      const ix = int(i.x)
-      const iz = int(i.y)
-      const s00 = textureLoad(tex, ivec2(ix, iz)).x
-      const s10 = textureLoad(tex, ivec2(ix.add(1), iz)).x
-      const s01 = textureLoad(tex, ivec2(ix, iz.add(1))).x
-      const s11 = textureLoad(tex, ivec2(ix.add(1), iz.add(1))).x
-      return mix(mix(s00, s10, t.x), mix(s01, s11, t.x), t.y)
-    })
+  heightNode(xz: TslNode): TslNode {
+    return this.mesh.sampleHeight(xz.x, xz.y).height
   }
 
   /**
@@ -268,9 +240,8 @@ export class Terrain {
     })()
   }
 
-  /** Frees the mesh and the height texture. */
+  /** Frees the mesh and its GPU buffers. */
   dispose(): void {
     this.mesh.dispose()
-    this.texture.dispose()
   }
 }

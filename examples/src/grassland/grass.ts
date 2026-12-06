@@ -115,7 +115,8 @@ export class Meadow extends Group {
    */
   constructor(terrain: Terrain, lighting: SceneLighting, levels: readonly GrassLevel[] = GRASS_LEVELS) {
     super()
-    const heightAt = terrain.heightNode()
+    // The library evaluates the terrain's own height map in the grass vertex shader.
+    const heightAt = (xz: TslNode): TslNode => terrain.heightNode(xz)
     for (const level of levels) {
       const origin = uniform(vec2(0, 0))
       this.origins.push({ level, origin })
