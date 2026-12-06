@@ -6,6 +6,10 @@ TypeScript と Three.js の `WebGPURenderer` を使い、数値で定義した�
 | --- | --- | --- |
 | ![波打つ海](docs/images/sea.gif) | ![編集される壁](docs/images/wall.gif) | ![融合・分離する球](docs/images/spheres.gif) |
 
+| ブラックホール（高さ場の降着円盤 + 重力レンズのレイトレース） |
+| --- |
+| ![ブラックホール](docs/images/blackhole.gif) |
+
 上の画像は `examples/` のサンプルを実際に WebGPU で描画したものです（[撮影方法](#readme-の画像を撮り直す)）。
 
 ## 概要
@@ -96,7 +100,7 @@ renderer.setAnimationLoop((timeMs) => {
 
 ## サンプル
 
-`examples/` に WebGPU 対応ブラウザーで動く 3 つのサンプルがあります。
+`examples/` に WebGPU 対応ブラウザーで動く 4 つのサンプルがあります。
 
 ```sh
 npm install
@@ -108,6 +112,7 @@ npm run examples   # http://localhost:5173/ を開く
 | テクスチャ画像なしの波打つ海 | `sea.html` | 4 つの波を重ねた水平な海。頂点と法線が毎フレーム更新され、照明で波の凹凸が動いて見える。 |
 | ハイトマップを編集できる壁 | `wall.html` | 平らな壁に 1 秒ごとにブラシの編集が `patchHeightMap()` → `setProfile()` で反映され、編集した箇所だけ盛り上がる／へこむ。クリックで凸、Shift+クリックで凹を追加できる。 |
 | 融合して分離する二つの球 | `spheres.html` | `fromSdf()` と `smoothUnion` による二つの球が近づいて一つの表面につながり、離れると再び二つに分かれる。 |
+| ブラックホール | `blackhole.html` | シュワルツシルト・ブラックホールの影（事象の地平面）と、その周りを回る降着円盤。円盤の奥側が光の曲がりで影の上下に回り込んで見え、背景の星は影の周りで円弧状に引き伸ばされる。円盤のガス密度は `xz` 高さ場の `DynamicMeshGenerator` で毎フレーム生成する。 |
 
 対応ブラウザー: WebGPU が有効なブラウザー（Chrome / Edge 113 以降、Safari 26 以降、Firefox 141 以降の Windows 版など）。WebGPU が使えない場合はページにメッセージを表示します。URL に `?t=2` のように時刻を付けると、その時刻で止まった状態を表示します。
 
@@ -127,7 +132,7 @@ npm run test:package  # npm pack した配布物を空のプロジェクトに�
 
 ```sh
 npm run examples &          # サンプルを起動
-npm run capture             # docs/images/ に PNG と GIF を書き出す（sea / wall / spheres を個別に指定可）
+npm run capture             # docs/images/ に PNG と GIF を書き出す（sea / wall / spheres / blackhole を個別に指定可）
 ```
 
 ## 目次
@@ -149,3 +154,7 @@ npm run capture             # docs/images/ に PNG と GIF を書き出す（sea
 | 球（分離） | 球（融合） |
 | --- | --- |
 | ![分離した球](docs/images/spheres-apart.png) | ![融合した球](docs/images/spheres-merged.png) |
+
+| ブラックホール | 斜め上から（`?elevation=35`） | 背景を経緯線にした確認用表示（`?sky=grid`） |
+| --- | --- | --- |
+| ![ブラックホール](docs/images/blackhole.png) | ![斜め上から見たブラックホール](docs/images/blackhole-above.png) | ![経緯線の背景で見た重力レンズ](docs/images/blackhole-grid.png) |
