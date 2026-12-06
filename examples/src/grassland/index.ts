@@ -1,0 +1,28 @@
+/**
+ * Building blocks of the grassland example: a breezy meadow of rolling green hills under a deep blue
+ * sky with fair-weather cumulus.
+ *
+ * - {@link Terrain}: the hills, generated on the GPU by `DynamicMeshGenerator` from a height map.
+ * - {@link Meadow}: instanced grass blades planted on the terrain and bent by travelling gusts.
+ * - {@link Atmosphere}: physically based clear sky (Rayleigh, Mie and ozone scattering).
+ * - {@link CloudLayer}: volumetric cumulus ray marched through procedural noise volumes.
+ * - {@link SkyDome}: draws the sky and the clouds in a render pass of their own, skipping the march behind the hills.
+ * - {@link SceneLighting}: sun, sky light, cloud shadows, aerial perspective and wind.
+ * - {@link renderStill}: renders 4K / 8K PNG stills.
+ *
+ * @packageDocumentation
+ */
+
+export { Atmosphere, EARTH_RADIUS } from './atmosphere.js'
+export type { AtmosphereOptions } from './atmosphere.js'
+export { CloudLayer } from './clouds.js'
+export type { CloudOptions } from './clouds.js'
+export { GRASS_LEVELS, Meadow } from './grass.js'
+export type { GrassLevel } from './grass.js'
+export { SceneLighting } from './lighting.js'
+export type { WindOptions } from './lighting.js'
+export { SkyDome } from './sky.js'
+export { blobToDataUrl, download, renderStill } from './still.js'
+export type { StillOptions } from './still.js'
+export { TERRAIN_SEGMENTS, TERRAIN_SIZE, Terrain, terrainHeight } from './terrain.js'
+export type { TslNode } from './tsl.js'

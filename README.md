@@ -93,7 +93,7 @@ renderer.setAnimationLoop((timeMs) => {
 
 ## サンプル
 
-`examples/` に WebGPU 対応ブラウザーで動く 3 つのサンプルがあります。
+`examples/` に WebGPU 対応ブラウザーで動く 4 つのサンプルがあります。
 
 ```sh
 npm install
@@ -105,6 +105,7 @@ npm run examples   # http://localhost:5173/ を開く
 | テクスチャ画像なしの波打つ海 | `sea.html` | 4 つの波を重ねた水平な海。頂点と法線が毎フレーム更新され、照明で波の凹凸が動いて見える。 |
 | ハイトマップを編集できる壁 | `wall.html` | 平らな壁に 1 秒ごとにブラシの編集が `patchHeightMap()` → `setProfile()` で反映され、編集した箇所だけ盛り上がる／へこむ。クリックで凸、Shift+クリックで凹を追加できる。 |
 | 融合して分離する二つの球 | `spheres.html` | `fromSdf()` と `smoothUnion` による二つの球が近づいて一つの表面につながり、離れると再び二つに分かれる。 |
+| 颯爽とした草原 | `grassland.html` | ハイトマップから生成した緑の丘を、風になびく草の葉が覆う。大気散乱の青空にボリュームの積雲が流れ、丘に雲の影を落とす。4K／8K の PNG を保存できる（[詳細](examples/README.md#grasslandhtml-の補足)）。 |
 
 対応ブラウザー: WebGPU が有効なブラウザー（Chrome / Edge 113 以降、Safari 26 以降、Firefox 141 以降の Windows 版など）。WebGPU が使えない場合はページにメッセージを表示します。URL に `?t=2` のように時刻を付けると、その時刻で止まった状態を表示します。
 
@@ -145,3 +146,9 @@ npm run capture             # docs/images/ に PNG と GIF を書き出す（sea
 | 球（分離） | 球（融合） |
 | --- | --- |
 | ![分離した球](docs/images/spheres-apart.png) | ![融合した球](docs/images/spheres-merged.png) |
+
+| 草原（8K で書き出して縮小） |
+| --- |
+| ![青空と緑の丘の草原](docs/images/grassland.jpg) |
+
+草原の画像は重いため `npm run capture` の対象外です。実際の GPU で `grassland.html?t=12` を開き、「Save 8K PNG」で書き出したものを縮小しています。

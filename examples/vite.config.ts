@@ -24,6 +24,7 @@ export default defineConfig({
         sea: resolve(here, 'sea.html'),
         wall: resolve(here, 'wall.html'),
         spheres: resolve(here, 'spheres.html'),
+        grassland: resolve(here, 'grassland.html'),
       },
     },
   },
