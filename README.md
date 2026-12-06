@@ -16,7 +16,7 @@ TypeScript と Three.js の `WebGPURenderer` を使い、数値で定義した�
 
 ## インストール
 
-GitHub リポジトリを指定して npm でインストールします。`three` は peer dependency です（動作確認済み: `three@0.187`）。インストール時に `prepare` が `dist/` をビルドします。
+GitHub リポジトリを指定して npm でインストールします。インストール時に `prepare` が `dist/` をビルドします。
 
 ```sh
 npm install three@0.187 github:Oshota501/DynamicMeshGenerating-1
@@ -25,6 +25,9 @@ npm install three@0.187 github:Oshota501/DynamicMeshGenerating-1
 ```ts
 import { DynamicMeshGenerator, type HeightProfile } from 'dynamic-mesh-generating'
 ```
+
+- `three` と、その型定義 `@types/three` は peer dependency です（動作確認済み: どちらも 0.187）。配布する `.d.ts` が `three/webgpu` の型を参照するためです。npm 7 以降は peer dependency を自動でインストールするので、上のコマンドだけで TypeScript の `strict` な型チェックが通ります（`moduleResolution` は `nodenext` と `bundler` で確認済み）。
+- peer dependency を自動でインストールしないパッケージマネージャーを使う場合や、アプリの `package.json` に型定義の版を明記したい場合は、`npm install -D @types/three@0.187` で追加してください。アプリの `@types/three` が `^0.187.0` の範囲外だと、npm は peer dependency の競合としてインストールを中止します。
 
 ## 使い方
 
@@ -115,6 +118,7 @@ npm run typecheck   # 型チェック（src / examples / test）
 npm test            # 単体テスト（Vitest、CPU 側の検証・評価）
 npm run test:gpu    # 実際のコンピュートシェーダーを動かして GPU の出力を読み戻す検証
 npm run build       # dist/ に ESM と .d.ts を出力
+npm run test:package  # npm pack した配布物を空のプロジェクトにインストールし、公開 API を型チェック
 ```
 
 `npm run test:gpu` はヘッドレス Chrome の WebGPU（SwiftShader によるソフトウェア実装）で動くため、GPU のない環境でも実行できます。`CHROME_PATH` で Chrome の場所を指定できます。`GPU_TEST_HEADED=1` を付けると実際の GPU でウィンドウを開いて実行します。検証内容は、SDF の頂点がゼロ面上にあること、法線が外向きで単位長であること、三角形の向き、閉じた形が水密であること、形が小さくなったフレームや空の結果で前フレームの三角形が残らないこと、高さ場の頂点と法線が CPU の計算と一致することなどです。

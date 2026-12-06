@@ -31,11 +31,13 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:gpu": "node scripts/gpu-test.mjs",
+    "test:package": "node scripts/check-package-types.mjs",
     "capture": "node scripts/capture.mjs",
     "examples": "vite examples",
     "examples:build": "vite build examples"
   },
   "peerDependencies": {
+    "@types/three": "^0.187.0",
     "three": "^0.187.0"
   },
   "devDependencies": {
