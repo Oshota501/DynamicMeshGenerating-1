@@ -24,3 +24,4 @@ npm install github:Oshota501/DynamicMeshGenerating-1
 4. [SDF からのメッシュ生成](docs/sdf-mesh.md) — 3D 格子、三角形化、GPU バッファー、間接描画
 5. [用途別の対応範囲](docs/use-cases.md) — 水面、草原、液体、煙や雲、メッシュ破壊
 6. [npm 配布要件](docs/distribution.md) — GitHub からのインストール、パッケージ構成、受け入れ確認
+7. [実装規約とサンプル要件](docs/development.md) — 英語の TSDoc／JSDoc、`index.ts`、実行可能なサンプル

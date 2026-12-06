@@ -32,6 +32,6 @@ import { DynamicMeshGenerator, type HeightProfile } from 'dynamic-mesh-generatin
 
 1. リポジトリの外に空の npm プロジェクトを作り、上記の GitHub 指定でインストールします。既定ブランチとリリースタグは、それぞれ新しいプロジェクトで確認します。
 2. インストール先に JavaScript と型宣言が含まれ、パッケージ名から公開 API を読み込めることを確認します。上のインポート例を実際の TypeScript アプリで型チェックします。
-3. そのパッケージを使い、WebGPU 対応ブラウザーで `DynamicMeshGenerator` を初期化し、波打つ格子の更新と描画を1回以上実行します。
+3. そのパッケージを使い、WebGPU 対応ブラウザーで[必須サンプル](development.md#サンプルコード)を起動して、各サンプルの動作を確認します。
 
 現在のリポジトリは設計段階です。上記はライブラリー実装後に確認する要件です。
