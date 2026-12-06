@@ -1,0 +1,5 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #bfd9ea; font-family: system-ui, sans-serif; }
+canvas { display: block; }
+#info { position: absolute; top: 10px; left: 12px; color: #12303d; font-size: 14px; }
+#info a { color: #0b4f6c; }
+#message { position: absolute; inset: 40% 10% auto; padding: 16px; background: #fff; border-radius: 8px; color: #8a1c1c; }

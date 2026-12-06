@@ -1,0 +1,51 @@
+{
+  "name": "dynamic-mesh-generating",
+  "version": "0.1.0",
+  "description": "GPU-driven dynamic polygon meshes for three.js WebGPURenderer: height-field surfaces and SDF triangulation.",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Oshota501/DynamicMeshGenerating-1.git"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:gpu": "node scripts/gpu-test.mjs",
+    "capture": "node scripts/capture.mjs",
+    "examples": "vite examples",
+    "examples:build": "vite build examples"
+  },
+  "peerDependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/three": "0.187.0",
+    "gifenc": "^1.0.3",
+    "playwright-core": "^1.65.2",
+    "three": "0.187.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.0",
+    "vitest": "^5.0.0"
+  }
+}
