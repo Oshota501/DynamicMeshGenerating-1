@@ -6,23 +6,50 @@
  * pixel's light ray backwards through curved space, so the disk, the shadow of the event horizon
  * and the stars behind the hole all appear where bent light puts them.
  *
- * URL options: `?t=2` freezes the time, `?sky=grid` shows a reference grid instead of stars,
- * `?doppler=0` turns off the Doppler shift of the gas, `?elevation=8&distance=28` place the camera
- * (degrees above the disk, distance in Schwarzschild radii), `?ss=2` traces 2 × 2 rays per pixel
- * (default 2 on standard screens, 1 on high density screens).
+ * URL options (parsed and validated by `parseBlackHoleOptions` in `blackhole/options.ts`):
+ * - `?t=2` freezes the time.
+ * - `?sky=grid` shows a reference grid instead of stars.
+ * - `?doppler=0` turns off the Doppler shift of the gas.
+ * - `?elevation=8&distance=28` place the camera: degrees above the disk plane, clamped to -89 to 89,
+ *   and distance in Schwarzschild radii, clamped to 6 to 80 (the orbit controls' limits).
+ * - `?ss=2` traces 2 × 2 rays per pixel, `?ss=1` one ray. Only 1 and 2 are accepted; the default
+ *   is 2 on standard screens and 1 on high density screens.
+ *
+ * A value that is not a finite number (or, for `ss`, not 1 or 2) is replaced by the default, a
+ * value outside its range is clamped, and a small notice on the page lists every correction.
  */
 import { Color, Vector3 } from 'three/webgpu'
-import { AccretionDisk, BlackHoleView } from './blackhole/index.js'
+import { AccretionDisk, BlackHoleView, MAX_DISTANCE, MIN_DISTANCE, parseBlackHoleOptions } from './blackhole/index.js'
 import { installCapture } from './capture.js'
 import { createExample, frozenTime, showMessage } from './common.js'
+
+/**
+ * Lists corrected URL options in the small notice at the bottom of the page, without covering the
+ * view, and logs them to the console. Clicking the notice hides it.
+ *
+ * @param warnings - One message per corrected option; nothing is shown when empty.
+ */
+function showOptionWarnings(warnings: readonly string[]): void {
+  if (warnings.length === 0) return
+  for (const warning of warnings) console.warn(`[blackhole] ${warning}`)
+  const el = document.getElementById('notice')
+  if (!el) return
+  el.textContent = warnings.join('\n')
+  el.title = 'Click to hide'
+  el.addEventListener('click', () => {
+    el.hidden = true
+  })
+  el.hidden = false
+}
 
 /** Builds the scene and starts the frame loop. */
 async function main(): Promise<void> {
   const params = new URLSearchParams(location.search)
+  const options = parseBlackHoleOptions(params, window.devicePixelRatio)
+  showOptionWarnings(options.warnings)
   // By default the camera is 8° above the disk plane, 28 r_s from the hole.
-  const elevation = (Number(params.get('elevation') ?? 8) * Math.PI) / 180
-  const distance = Math.min(Math.max(Number(params.get('distance') ?? 28), 6), 80)
-  const start = new Vector3(0, Math.sin(elevation), Math.cos(elevation)).multiplyScalar(distance)
+  const elevation = (options.elevationDeg * Math.PI) / 180
+  const start = new Vector3(0, Math.sin(elevation), Math.cos(elevation)).multiplyScalar(options.distance)
   const { renderer, scene, camera, controls } = await createExample(start)
   scene.clear()
   scene.background = new Color(0x000000)
@@ -31,14 +58,13 @@ async function main(): Promise<void> {
   controls.enablePan = false
   controls.enableDamping = true
   // Stay well outside the photon sphere (1.5 r_s); the shader assumes a static observer outside it.
-  controls.minDistance = 6
-  controls.maxDistance = 80
+  controls.minDistance = MIN_DISTANCE
+  controls.maxDistance = MAX_DISTANCE
 
   const disk = new AccretionDisk(renderer)
-  // High density screens already sample each CSS pixel several times; elsewhere trace 2 × 2 rays per pixel.
-  const view = new BlackHoleView({ disk, samplesPerAxis: Number(params.get('ss') ?? (window.devicePixelRatio >= 2 ? 1 : 2)) })
-  view.grid.value = params.get('sky') === 'grid'
-  view.doppler.value = params.get('doppler') === '0' ? 0 : 1
+  const view = new BlackHoleView({ disk, samplesPerAxis: options.samplesPerAxis })
+  view.grid.value = options.grid
+  view.doppler.value = options.doppler ? 1 : 0
   scene.add(view.mesh)
 
   const fixed = frozenTime()

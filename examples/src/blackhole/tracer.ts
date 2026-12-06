@@ -11,6 +11,7 @@
 import * as TSL from 'three/tsl'
 import { BufferAttribute, BufferGeometry, Mesh, MeshBasicNodeMaterial } from 'three/webgpu'
 import { DISK_INNER_RADIUS, DISK_OUTER_RADIUS, type AccretionDisk } from './disk.js'
+import { MAX_SAMPLES_PER_AXIS, MIN_SAMPLES_PER_AXIS, isSamplesPerAxis, type SamplesPerAxis } from './options.js'
 import { MAX_ORBIT_ANGLE, MAX_STEPS } from './physics.js'
 import { blackbodyColor, type TslNode } from './shading.js'
 import { skyRadiance } from './sky.js'
@@ -62,8 +63,12 @@ const TEMPERATURE_NORMALISATION = (() => {
 export interface BlackHoleViewOptions {
   /** The disk whose density texture is sampled. */
   readonly disk: AccretionDisk
-  /** Sub-pixel rays per axis; the pixel colour averages `n × n` rays. */
-  readonly samplesPerAxis: number
+  /**
+   * Sub-pixel rays per axis; the pixel colour averages `n × n` rays. Must be an integer from
+   * {@link MIN_SAMPLES_PER_AXIS} to {@link MAX_SAMPLES_PER_AXIS}: the shader generator unrolls one
+   * ray per sample, so the value is checked before any shader code is built.
+   */
+  readonly samplesPerAxis: SamplesPerAxis
 }
 
 /**
@@ -86,10 +91,18 @@ export class BlackHoleView {
    * Builds the shader.
    *
    * @param options - Disk and anti-aliasing settings.
+   * @throws RangeError when `options.samplesPerAxis` is not an integer from {@link MIN_SAMPLES_PER_AXIS}
+   * to {@link MAX_SAMPLES_PER_AXIS} (for example `NaN` from an unparsable URL option).
    */
   constructor(options: BlackHoleViewOptions) {
     const { disk } = options
-    const n = Math.max(1, Math.round(options.samplesPerAxis))
+    const samples: unknown = options.samplesPerAxis
+    if (!isSamplesPerAxis(samples)) {
+      throw new RangeError(
+        `BlackHoleView: samplesPerAxis must be an integer from ${MIN_SAMPLES_PER_AXIS} to ${MAX_SAMPLES_PER_AXIS}, got ${String(samples)}.`,
+      )
+    }
+    const n: number = samples
     const time = this.time
     const doppler = this.doppler
     const grid = this.grid
