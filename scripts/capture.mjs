@@ -1,0 +1,118 @@
+/**
+ * Renders the examples in headless Chrome (WebGPU on SwiftShader, no GPU needed) and writes the
+ * README images to docs/images/. Start the examples first with `npm run examples`.
+ *
+ * Usage: node scripts/capture.mjs [sea|wall|spheres ...]
+ * Environment: EXAMPLES_URL (default http://localhost:5173), CHROME_PATH (default /usr/bin/google-chrome).
+ */
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { chromium } from 'playwright-core'
+import gifenc from 'gifenc'
+
+const { GIFEncoder, applyPalette, quantize } = gifenc
+
+/** Examples server URL. */
+const base = process.env.EXAMPLES_URL ?? 'http://localhost:5173'
+/** Chrome executable. */
+const executablePath = process.env.CHROME_PATH ?? '/usr/bin/google-chrome'
+/** Examples to capture. */
+const only = new Set(process.argv.slice(2).length ? process.argv.slice(2) : ['sea', 'wall', 'spheres'])
+/** Chrome flags that enable WebGPU on the SwiftShader software Vulkan driver. */
+const args = [
+  '--enable-unsafe-webgpu',
+  '--enable-features=Vulkan,WebGPUService',
+  '--use-angle=vulkan',
+  '--use-vulkan=swiftshader',
+  '--enable-unsafe-swiftshader',
+  '--ignore-gpu-blocklist',
+  '--no-sandbox',
+]
+
+/**
+ * Opens an example page and waits until it exposes `window.capture`.
+ *
+ * @param {import('playwright-core').Browser} browser - Browser to use.
+ * @param {string} page - Page name without extension.
+ * @param {number} width - Viewport width.
+ * @param {number} height - Viewport height.
+ * @returns {Promise<import('playwright-core').Page>} The ready page.
+ */
+async function open(browser, page, width, height) {
+  const tab = await browser.newPage({ viewport: { width, height } })
+  tab.on('pageerror', (e) => console.error(`[${page}]`, e.message))
+  tab.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && console.error(`[${page}]`, m.text()))
+  await tab.goto(`${base}/${page}.html?capture&t=0`)
+  await tab.waitForFunction(() => typeof window.capture === 'function', null, { timeout: 600000 })
+  return tab
+}
+
+/**
+ * Writes a PNG still at a given time.
+ *
+ * @param {import('playwright-core').Page} tab - Ready page.
+ * @param {number} t - Time in seconds.
+ * @param {string} file - Output path.
+ */
+async function still(tab, t, file) {
+  const url = await tab.evaluate((time) => window.capture(time), t)
+  writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'))
+  console.log('wrote', file)
+}
+
+/**
+ * Writes an animated GIF of evenly spaced frames.
+ *
+ * @param {import('playwright-core').Page} tab - Ready page.
+ * @param {number} t0 - Start time in seconds.
+ * @param {number} t1 - End time in seconds.
+ * @param {number} frames - Frame count.
+ * @param {number} delayMs - Delay per frame.
+ * @param {string} file - Output path.
+ */
+async function gif(tab, t0, t1, frames, delayMs, file) {
+  const size = tab.viewportSize()
+  await tab.setViewportSize({ width: 480, height: 270 })
+  await tab.waitForTimeout(500)
+  const { width, height } = await tab.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+  // Warm up once at the new size so the first recorded frame is complete.
+  await tab.evaluate((time) => window.capture(time, true), t0)
+  const encoder = GIFEncoder()
+  for (let i = 0; i < frames; i++) {
+    const t = t0 + ((t1 - t0) * i) / frames
+    const b64 = await tab.evaluate((time) => window.capture(time, true), t)
+    const rgba = new Uint8Array(Buffer.from(b64, 'base64'))
+    const palette = quantize(rgba, 256)
+    encoder.writeFrame(applyPalette(rgba, palette), width, height, { palette, delay: delayMs })
+  }
+  encoder.finish()
+  writeFileSync(file, encoder.bytes())
+  await tab.setViewportSize(size)
+  console.log('wrote', file)
+}
+
+mkdirSync('docs/images', { recursive: true })
+const browser = await chromium.launch({ executablePath, args })
+try {
+  if (only.has('sea')) {
+    const sea = await open(browser, 'sea', 960, 540)
+    await still(sea, 2, 'docs/images/sea.png')
+    await gif(sea, 0, 3, 24, 125, 'docs/images/sea.gif')
+    await sea.close()
+  }
+  if (only.has('wall')) {
+    const wall = await open(browser, 'wall', 960, 540)
+    await still(wall, 0, 'docs/images/wall-before.png')
+    await still(wall, 10, 'docs/images/wall-after.png')
+    await gif(wall, 0, 7, 14, 400, 'docs/images/wall.gif')
+    await wall.close()
+  }
+  if (only.has('spheres')) {
+    const spheres = await open(browser, 'spheres', 960, 540)
+    await still(spheres, 1.5708, 'docs/images/spheres-apart.png')
+    await still(spheres, -1.5708, 'docs/images/spheres-merged.png')
+    await gif(spheres, 0, 2 * Math.PI, 24, 120, 'docs/images/spheres.gif')
+    await spheres.close()
+  }
+} finally {
+  await browser.close()
+}

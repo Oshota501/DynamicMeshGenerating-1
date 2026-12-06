@@ -1,6 +1,12 @@
 # DynamicMeshGenerating
 
-TypeScript と Three.js の `WebGPURenderer` を使い、数値で定義した形から GPU 上で毎フレームポリゴンメッシュを生成・描画するライブラリーの API 設計です。レイマーチング作品で見かける球の融合や穴あけを、Three.js のシーンに置ける三角形メッシュで表現します。現在は設計段階です。
+TypeScript と Three.js の `WebGPURenderer` を使い、数値で定義した形から GPU 上で毎フレームポリゴンメッシュを生成・描画するライブラリーです。レイマーチング作品で見かける球の融合や穴あけを、Three.js のシーンに置ける三角形メッシュで表現します。
+
+| 波打つ海（`xz` 高さ場） | ハイトマップを編集する壁（`xy` 高さ場） | 融合・分離する二つの球（SDF） |
+| --- | --- | --- |
+| ![波打つ海](docs/images/sea.gif) | ![編集される壁](docs/images/wall.gif) | ![融合・分離する球](docs/images/spheres.gif) |
+
+上の画像は `examples/` のサンプルを実際に WebGPU で描画したものです（[撮影方法](#readme-の画像を撮り直す)）。
 
 ## 概要
 
@@ -8,12 +14,116 @@ TypeScript と Three.js の `WebGPURenderer` を使い、数値で定義した�
 - **高さ場の変形** — 波とハイトマップを使って、固定格子の頂点と法線を GPU 上で更新します。同じ高さの定義を水平な海と垂直な壁に使えます。
 - **Three.js との統合** — どちらも `DynamicMeshGenerator` としてシーンに追加できます。毎フレーム `tick(timeSeconds)` を呼んで GPU に生成を指示し、その後に `renderer.render()` で三角形を描画します。
 
-## インストール要件
+## インストール
 
-初回リリースの完了条件に、GitHub リポジトリを指定して npm でインストールできることを含めます。以下は実装後のインストールコマンドです。
+GitHub リポジトリを指定して npm でインストールします。`three` は peer dependency です（動作確認済み: `three@0.187`）。インストール時に `prepare` が `dist/` をビルドします。
 
 ```sh
-npm install github:Oshota501/DynamicMeshGenerating-1
+npm install three@0.187 github:Oshota501/DynamicMeshGenerating-1
+```
+
+```ts
+import { DynamicMeshGenerator, type HeightProfile } from 'dynamic-mesh-generating'
+```
+
+## 使い方
+
+`await renderer.init()` で WebGPU バックエンドを初期化してからメッシュを作り、毎フレーム `tick()` → `renderer.render()` の順で呼びます。
+
+```ts
+import { WebGPURenderer } from 'three/webgpu'
+import { DynamicMeshGenerator, patchHeightMap, type HeightMap, type HeightProfile, type SdfNode } from 'dynamic-mesh-generating'
+
+const renderer = new WebGPURenderer({ antialias: true })
+await renderer.init() // scene / camera / ライトはアプリ側で用意します
+
+// 海: 水平な固定格子に複数の波を重ねる
+const profile: HeightProfile = {
+  waves: [
+    { amplitude: 0.35, wavelength: 3, direction: [1, 0], speed: 0.8 },
+    { amplitude: 0.12, wavelength: 1, direction: [0, 1], speed: 0.4 },
+  ],
+}
+const sea = new DynamicMeshGenerator({
+  renderer,
+  surface: { orientation: 'xz', size: [12, 12], segments: [96, 96] },
+  profile,
+  color: 0x176b87,
+})
+
+// 壁: 垂直な格子。ハイトマップの一部を書き換えて setProfile() で反映
+const flat: HeightMap = { resolution: [3, 3], origin: [-6, -2], size: [12, 4], samples: [0, 0, 0, 0, 0, 0, 0, 0, 0] }
+const wall = new DynamicMeshGenerator({
+  renderer,
+  surface: { orientation: 'xy', size: [12, 4], segments: [96, 32] },
+  profile: { waves: [], heightMap: flat },
+})
+wall.position.set(0, 2, -6)
+wall.setProfile({ waves: [], heightMap: patchHeightMap(flat, { start: [1, 1], size: [1, 1], samples: [0.6] }) })
+
+// SDF: 二つの球を smoothUnion でつなぐ
+const spheres = (half: number): SdfNode => ({
+  kind: 'smoothUnion',
+  radius: 0.24,
+  a: { kind: 'transform', translation: [-half, 0, 0], child: { kind: 'sphere', radius: 0.65 } },
+  b: { kind: 'transform', translation: [half, 0, 0], child: { kind: 'sphere', radius: 0.65 } },
+})
+const blob = DynamicMeshGenerator.fromSdf({
+  renderer,
+  field: spheres(0.6),
+  bounds: { min: [-2, -1.25, -1.25], max: [2, 1.25, 1.25] },
+  cells: [64, 40, 40],
+  color: 0x91dc78,
+})
+blob.position.set(0, 1.5, 0)
+
+scene.add(sea, wall, blob)
+renderer.setAnimationLoop((timeMs) => {
+  const t = timeMs / 1000
+  blob.setField(spheres(0.85 + 0.35 * Math.sin(t))) // 数値だけの変更は uniform の更新で済みます
+  sea.tick(t)
+  wall.tick(t)
+  blob.tick(t)
+  renderer.render(scene, camera)
+})
+```
+
+- 公開 API: `DynamicMeshGenerator`（`new` / `fromSdf` / `setProfile` / `setField` / `tick` / `dispose`）、`patchHeightMap`、型（`SdfNode`、`HeightProfile` など）。CPU で同じ式を評価する `evaluateSdf` / `evaluateHeight` と、検証関数 `validateSdfNode` / `validateHeightProfile` も公開しています。
+- 不正な値は `RangeError`、初期化前のレンダラー・WebGL バックエンド・解放済みメッシュへの操作は `Error` です。詳細は下の目次の各ドキュメントを参照してください。
+
+## サンプル
+
+`examples/` に WebGPU 対応ブラウザーで動く 3 つのサンプルがあります。
+
+```sh
+npm install
+npm run examples   # http://localhost:5173/ を開く
+```
+
+| サンプル | ページ | 期待する表示 |
+| --- | --- | --- |
+| テクスチャ画像なしの波打つ海 | `sea.html` | 4 つの波を重ねた水平な海。頂点と法線が毎フレーム更新され、照明で波の凹凸が動いて見える。 |
+| ハイトマップを編集できる壁 | `wall.html` | 平らな壁に 1 秒ごとにブラシの編集が `patchHeightMap()` → `setProfile()` で反映され、編集した箇所だけ盛り上がる／へこむ。クリックで凸、Shift+クリックで凹を追加できる。 |
+| 融合して分離する二つの球 | `spheres.html` | `fromSdf()` と `smoothUnion` による二つの球が近づいて一つの表面につながり、離れると再び二つに分かれる。 |
+
+対応ブラウザー: WebGPU が有効なブラウザー（Chrome / Edge 113 以降、Safari 26 以降、Firefox 141 以降の Windows 版など）。WebGPU が使えない場合はページにメッセージを表示します。URL に `?t=2` のように時刻を付けると、その時刻で止まった状態を表示します。
+
+## 開発
+
+```sh
+npm run typecheck   # 型チェック（src / examples / test）
+npm test            # 単体テスト（Vitest、CPU 側の検証・評価）
+npm run test:gpu    # 実際のコンピュートシェーダーを動かして GPU の出力を読み戻す検証
+npm run build       # dist/ に ESM と .d.ts を出力
+```
+
+`npm run test:gpu` はヘッドレス Chrome の WebGPU（SwiftShader によるソフトウェア実装）で動くため、GPU のない環境でも実行できます。`CHROME_PATH` で Chrome の場所を指定できます。`GPU_TEST_HEADED=1` を付けると実際の GPU でウィンドウを開いて実行します。検証内容は、SDF の頂点がゼロ面上にあること、法線が外向きで単位長であること、三角形の向き、閉じた形が水密であること、形が小さくなったフレームや空の結果で前フレームの三角形が残らないこと、高さ場の頂点と法線が CPU の計算と一致することなどです。
+
+### README の画像を撮り直す
+
+```sh
+npm run examples &          # サンプルを起動
+npm run capture             # docs/images/ に PNG と GIF を書き出す（sea / wall / spheres を個別に指定可）
 ```
 
 ## 目次
@@ -25,3 +135,13 @@ npm install github:Oshota501/DynamicMeshGenerating-1
 5. [用途別の対応範囲](docs/use-cases.md) — 水面、草原、液体、煙や雲、メッシュ破壊
 6. [npm 配布要件](docs/distribution.md) — GitHub からのインストール、パッケージ構成、受け入れ確認
 7. [実装規約とサンプル要件](docs/development.md) — 英語の TSDoc／JSDoc、`index.ts`、実行可能なサンプル
+
+## 静止画
+
+| 海 | 壁（編集前） | 壁（編集後） |
+| --- | --- | --- |
+| ![海](docs/images/sea.png) | ![編集前の壁](docs/images/wall-before.png) | ![編集後の壁](docs/images/wall-after.png) |
+
+| 球（分離） | 球（融合） |
+| --- | --- |
+| ![分離した球](docs/images/spheres-apart.png) | ![融合した球](docs/images/spheres-merged.png) |

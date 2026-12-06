@@ -34,4 +34,4 @@ import { DynamicMeshGenerator, type HeightProfile } from 'dynamic-mesh-generatin
 2. インストール先に JavaScript と型宣言が含まれ、パッケージ名から公開 API を読み込めることを確認します。上のインポート例を実際の TypeScript アプリで型チェックします。
 3. そのパッケージを使い、WebGPU 対応ブラウザーで[必須サンプル](development.md#サンプルコード)を起動して、各サンプルの動作を確認します。
 
-現在のリポジトリは設計段階です。上記はライブラリー実装後に確認する要件です。
+v0.1.0 で実装済みです。`three` の peer dependency はテスト済みの `^0.187.0`（0.187.x）です。
