@@ -23,32 +23,49 @@ export interface StillOptions {
 /**
  * Renders one frame at the requested size and returns it as a PNG blob. The canvas keeps its CSS
  * size; its drawing buffer is resized for the frame and restored right after the snapshot is taken.
+ * The pixel ratio, the drawing buffer size and the camera's aspect ratio are restored before this
+ * function returns, also when rendering throws.
  * Call it from the renderer's animation loop: render passes (`pass()`) update once per animation
  * frame, so outside the loop they would show the previous frame, stretched to the new size.
  *
  * @param options - Renderer, camera, size and render callback.
- * @returns The encoded PNG.
- * @throws Error when the canvas cannot be encoded.
+ * @returns The encoded PNG. Rejects with the error thrown by `options.render`, or with an `Error`
+ *   when the canvas cannot be encoded.
  */
 export async function renderStill(options: StillOptions): Promise<Blob> {
   const { renderer, camera, width, height } = options
   const size = renderer.getSize(new Vector2())
   const ratio = renderer.getPixelRatio()
   const aspect = camera.aspect
-  renderer.setPixelRatio(1)
-  renderer.setSize(width, height, false)
-  camera.aspect = width / height
-  camera.updateProjectionMatrix()
-  options.render()
-  // The canvas bitmap is copied synchronously by toBlob(); encoding continues in the background.
-  const pending = new Promise<Blob>((resolve, reject) => {
-    renderer.domElement.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('PNG encoding failed'))), 'image/png')
-  })
-  renderer.setPixelRatio(ratio)
-  renderer.setSize(size.x, size.y, false)
-  camera.aspect = aspect
-  camera.updateProjectionMatrix()
-  return pending
+  try {
+    // One call sets the size and the pixel ratio together, so the canvas never takes an intermediate size.
+    renderer.setDrawingBufferSize(width, height, 1)
+    camera.aspect = width / height
+    camera.updateProjectionMatrix()
+    options.render()
+    // The canvas bitmap is copied synchronously by toBlob(); encoding continues in the background,
+    // so the finally block may restore the canvas before the PNG is ready.
+    const pending = new Promise<Blob>((resolve, reject) => {
+      renderer.domElement.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('PNG encoding failed'))), 'image/png')
+    })
+    return pending
+  } finally {
+    renderer.setDrawingBufferSize(size.x, size.y, ratio)
+    camera.aspect = aspect
+    camera.updateProjectionMatrix()
+  }
+}
+
+/**
+ * Returns the largest width or height a still can have on the renderer's device: its
+ * `maxTextureDimension2D` limit.
+ *
+ * @param renderer - Initialised renderer.
+ * @returns The limit in pixels, or `Infinity` when the renderer does not use the WebGPU backend.
+ */
+export function maxStillDimension(renderer: WebGPURenderer): number {
+  const backend = renderer.backend as unknown as { device?: { limits?: { maxTextureDimension2D?: number } } }
+  return backend.device?.limits?.maxTextureDimension2D ?? Number.POSITIVE_INFINITY
 }
 
 /**

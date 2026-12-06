@@ -12,9 +12,11 @@ import {
   Meadow,
   SceneLighting,
   SkyDome,
+  StillQueue,
   Terrain,
   blobToDataUrl,
   download,
+  maxStillDimension,
   renderStill,
 } from './grassland/index.js'
 
@@ -166,29 +168,37 @@ async function main(): Promise<void> {
   }
 
   // Render passes update once per animation frame, so a still is rendered inside the frame loop:
-  // a request waits here until the next frame picks it up.
-  let pendingStill: { width: number; height: number; resolve: (blob: Blob) => void; reject: (error: unknown) => void } | null = null
+  // requests wait in a queue, and the loop renders the oldest one once the previous one is done.
+  const stills = new StillQueue<Blob>({ maxDimension: maxStillDimension(renderer) })
+  const saveButtons = [document.getElementById('save4k'), document.getElementById('save8k')].filter(
+    (button): button is HTMLButtonElement => button instanceof HTMLButtonElement,
+  )
   /**
-   * Renders a still at the next animation frame.
+   * Renders a still and offers it as a PNG download. Progress and failures are shown in the status
+   * line; the save buttons stay disabled until the still is saved or has failed.
    *
    * @param width - Width in pixels.
    * @param height - Height in pixels.
-   * @returns The PNG.
    */
-  const still = (width: number, height: number): Promise<Blob> =>
-    new Promise((resolve, reject) => {
-      pendingStill = { width, height, resolve, reject }
-    })
   const save = async (width: number, height: number): Promise<void> => {
+    for (const button of saveButtons) button.disabled = true
     say(`Rendering ${width}×${height}…`)
-    download(await still(width, height), `grassland-${width}x${height}.png`)
-    say('')
+    try {
+      download(await stills.request(width, height), `grassland-${width}x${height}.png`)
+      say('')
+    } catch (error) {
+      console.error(error)
+      say(`Could not save the ${width}×${height} PNG: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      for (const button of saveButtons) button.disabled = false
+    }
   }
   document.getElementById('save4k')?.addEventListener('click', () => void save(3840, 2160))
   document.getElementById('save8k')?.addEventListener('click', () => void save(7680, 4320))
   // Used by scripts to grab stills: `await window.captureGrassland(3840, 2160)` returns a PNG data URL.
+  // Calls made before earlier ones have finished are queued and rendered in order.
   ;(window as unknown as { captureGrassland: (w: number, h: number) => Promise<string> }).captureGrassland = async (w, h) =>
-    blobToDataUrl(await still(w, h))
+    blobToDataUrl(await stills.request(w, h))
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight
@@ -199,19 +209,25 @@ async function main(): Promise<void> {
   say('')
   renderer.setAnimationLoop((timeMs) => {
     now = fixed ?? timeMs / 1000
-    const request = pendingStill
-    if (!request) {
-      frame(now)
-      return
-    }
-    pendingStill = null
-    // Stills march the clouds at full resolution.
-    skyPass.setResolutionScale(1)
-    renderStill({ renderer, camera, width: request.width, height: request.height, render: () => frame(now) }).then(
-      request.resolve,
-      request.reject,
+    // A still replaces the frame it is rendered in.
+    const renderingStill = stills.runNext(({ width, height }) =>
+      renderStill({
+        renderer,
+        camera,
+        width,
+        height,
+        render: () => {
+          // Stills march the clouds at full resolution.
+          skyPass.setResolutionScale(1)
+          try {
+            frame(now)
+          } finally {
+            skyPass.setResolutionScale(skyScale)
+          }
+        },
+      }),
     )
-    skyPass.setResolutionScale(skyScale)
+    if (!renderingStill) frame(now)
   })
 }
 
