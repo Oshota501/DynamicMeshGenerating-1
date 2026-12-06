@@ -31,13 +31,71 @@ export const MAX_SAMPLES_PER_AXIS = 2
 /** A supported number of sub-pixel rays per axis: each pixel averages `n × n` rays. */
 export type SamplesPerAxis = 1 | 2
 
+/** Name of a quality preset of the black hole example. */
+export type BlackHoleQuality = 'low' | 'medium' | 'high'
+
+/** Preset names in order of increasing cost, as shown in the page's selector. */
+export const BLACK_HOLE_QUALITY_NAMES: readonly BlackHoleQuality[] = ['low', 'medium', 'high']
+
+/** Preset used when `?quality` is absent or invalid: the example's behaviour before presets existed. */
+export const DEFAULT_BLACK_HOLE_QUALITY: BlackHoleQuality = 'medium'
+
+/**
+ * Rays traced per CSS pixel by each preset: `pixelRatio² × samplesPerAxis²`. The presets choose the
+ * renderer's pixel ratio and `ss` so that the count is the same on standard and on 2× screens.
+ */
+export const RAYS_PER_CSS_PIXEL: Readonly<Record<BlackHoleQuality, number>> = { low: 1, medium: 4, high: 16 }
+
+/**
+ * Tells whether a value names a quality preset.
+ *
+ * @param value - Candidate value.
+ * @returns True for `low`, `medium` or `high`.
+ */
+export function isBlackHoleQuality(value: unknown): value is BlackHoleQuality {
+  return BLACK_HOLE_QUALITY_NAMES.includes(value as BlackHoleQuality)
+}
+
+/**
+ * Renderer pixel ratio of a preset: `low` draws one pixel per CSS pixel, `medium` uses the screen's
+ * density (at most 2, as the other examples), and `high` always draws 2 × 2 pixels per CSS pixel,
+ * which the browser averages when it shows the canvas.
+ *
+ * @param quality - Preset.
+ * @param devicePixelRatio - `window.devicePixelRatio` of the page.
+ * @returns Pixel ratio for `renderer.setPixelRatio()`.
+ */
+export function qualityPixelRatio(quality: BlackHoleQuality, devicePixelRatio: number): number {
+  if (quality === 'low') return 1
+  if (quality === 'high') return 2
+  return Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? Math.min(devicePixelRatio, 2) : 1
+}
+
+/**
+ * Sub-pixel rays per axis of a preset when `?ss` is not given: `low` traces one ray per pixel,
+ * `medium` keeps the screen dependent default ({@link defaultSamplesPerAxis}), `high` traces 2 × 2.
+ *
+ * @param quality - Preset.
+ * @param devicePixelRatio - `window.devicePixelRatio` of the page.
+ * @returns The sub-pixel rays per axis.
+ */
+export function qualitySamplesPerAxis(quality: BlackHoleQuality, devicePixelRatio: number): SamplesPerAxis {
+  if (quality === 'low') return 1
+  if (quality === 'high') return 2
+  return defaultSamplesPerAxis(devicePixelRatio)
+}
+
 /** Validated URL options of the black hole example. */
 export interface BlackHoleOptions {
+  /** Quality preset (`?quality`), which selects {@link pixelRatio} and the default of {@link samplesPerAxis}. */
+  readonly quality: BlackHoleQuality
+  /** Renderer pixel ratio: drawn pixels per CSS pixel along each axis. */
+  readonly pixelRatio: number
   /** Camera elevation above the disk plane, in degrees, in `[-MAX_ELEVATION_DEG, MAX_ELEVATION_DEG]`. */
   readonly elevationDeg: number
   /** Camera distance from the hole, in `r_s`, in `[MIN_DISTANCE, MAX_DISTANCE]`. */
   readonly distance: number
-  /** Sub-pixel rays per axis for the ray tracer. */
+  /** Sub-pixel rays per axis for the ray tracer: `?ss` when given and valid, otherwise the preset's value. */
   readonly samplesPerAxis: SamplesPerAxis
   /** True to show the reference grid instead of stars (`?sky=grid`). */
   readonly grid: boolean
@@ -133,12 +191,11 @@ export function defaultSamplesPerAxis(devicePixelRatio: number): SamplesPerAxis 
  * Reads `?ss`. Only the integers 1 and 2 are accepted; anything else gives the default with a warning.
  *
  * @param params - URL query parameters.
- * @param devicePixelRatio - `window.devicePixelRatio`, which selects the default.
+ * @param fallback - Value used when `ss` is absent or invalid (the quality preset's value).
  * @param warnings - Receives a message when the value is ignored.
  * @returns The sub-pixel rays per axis.
  */
-function parseSamplesPerAxis(params: URLSearchParams, devicePixelRatio: number, warnings: string[]): SamplesPerAxis {
-  const fallback = defaultSamplesPerAxis(devicePixelRatio)
+function parseSamplesPerAxis(params: URLSearchParams, fallback: SamplesPerAxis, warnings: string[]): SamplesPerAxis {
   const raw = params.get('ss')
   if (raw === null) return fallback
   const value = toNumber(raw)
@@ -179,12 +236,28 @@ function parseGridOption(params: URLSearchParams, warnings: string[]): boolean {
 }
 
 /**
- * Parses and validates the URL options of the black hole example: `elevation` (degrees above the
- * disk), `distance` (in `r_s`), `ss` (sub-pixel rays per axis), `sky=grid` and `doppler=0`.
- * Options that are absent take their defaults; invalid ones take their defaults with a warning.
+ * Reads `?quality`: `low`, `medium` or `high`; anything else gives the default with a warning.
+ *
+ * @param params - URL query parameters.
+ * @param warnings - Receives a message when the value is ignored.
+ * @returns The preset.
+ */
+function parseQuality(params: URLSearchParams, warnings: string[]): BlackHoleQuality {
+  const raw = params.get('quality')
+  if (raw === null) return DEFAULT_BLACK_HOLE_QUALITY
+  if (isBlackHoleQuality(raw)) return raw
+  warnings.push(`Ignored quality=${quote(raw)}: expected ${BLACK_HOLE_QUALITY_NAMES.join(', ')}. Using ${DEFAULT_BLACK_HOLE_QUALITY}.`)
+  return DEFAULT_BLACK_HOLE_QUALITY
+}
+
+/**
+ * Parses and validates the URL options of the black hole example: `quality` (preset), `elevation`
+ * (degrees above the disk), `distance` (in `r_s`), `ss` (sub-pixel rays per axis, overriding the
+ * preset), `sky=grid` and `doppler=0`. Options that are absent take their defaults; invalid ones take
+ * their defaults with a warning.
  *
  * @param search - The query string (`location.search`, with or without the leading `?`) or its parsed parameters.
- * @param devicePixelRatio - `window.devicePixelRatio`, which selects the default of `ss`.
+ * @param devicePixelRatio - `window.devicePixelRatio`, which selects the pixel ratio and the default of `ss`.
  * @returns The validated options and a warning for each corrected option.
  */
 export function parseBlackHoleOptions(search: string | URLSearchParams, devicePixelRatio: number): BlackHoleOptions {
@@ -202,8 +275,10 @@ export function parseBlackHoleOptions(search: string | URLSearchParams, devicePi
     { fallback: DEFAULT_DISTANCE, min: MIN_DISTANCE, max: MAX_DISTANCE, unit: ' r_s' },
     warnings,
   )
-  const samplesPerAxis = parseSamplesPerAxis(params, devicePixelRatio, warnings)
+  const quality = parseQuality(params, warnings)
+  const pixelRatio = qualityPixelRatio(quality, devicePixelRatio)
+  const samplesPerAxis = parseSamplesPerAxis(params, qualitySamplesPerAxis(quality, devicePixelRatio), warnings)
   const grid = parseGridOption(params, warnings)
   const doppler = parseOnOffOption(params, 'doppler', warnings)
-  return { elevationDeg, distance, samplesPerAxis, grid, doppler, warnings }
+  return { quality, pixelRatio, elevationDeg, distance, samplesPerAxis, grid, doppler, warnings }
 }

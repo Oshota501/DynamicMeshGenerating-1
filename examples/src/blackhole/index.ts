@@ -26,6 +26,8 @@ export type { OrbitFate, OrbitResult } from './physics.js'
 export { traceRay } from './reference.js'
 export type { DiskHit, RayResult, Vector3Tuple } from './reference.js'
 export {
+  BLACK_HOLE_QUALITY_NAMES,
+  DEFAULT_BLACK_HOLE_QUALITY,
   DEFAULT_DISTANCE,
   DEFAULT_ELEVATION_DEG,
   MAX_DISTANCE,
@@ -33,11 +35,15 @@ export {
   MAX_SAMPLES_PER_AXIS,
   MIN_DISTANCE,
   MIN_SAMPLES_PER_AXIS,
+  RAYS_PER_CSS_PIXEL,
   defaultSamplesPerAxis,
+  isBlackHoleQuality,
   isSamplesPerAxis,
   parseBlackHoleOptions,
+  qualityPixelRatio,
+  qualitySamplesPerAxis,
 } from './options.js'
-export type { BlackHoleOptions, SamplesPerAxis } from './options.js'
+export type { BlackHoleOptions, BlackHoleQuality, SamplesPerAxis } from './options.js'
 export { skyRadiance } from './sky.js'
 export { BlackHoleView } from './tracer.js'
 export type { BlackHoleViewOptions } from './tracer.js'

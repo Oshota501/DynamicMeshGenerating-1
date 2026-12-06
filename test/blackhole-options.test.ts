@@ -5,12 +5,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AccretionDisk } from '../examples/src/blackhole/disk.js'
 import {
+  BLACK_HOLE_QUALITY_NAMES,
   DEFAULT_DISTANCE,
   DEFAULT_ELEVATION_DEG,
   MAX_DISTANCE,
   MAX_ELEVATION_DEG,
   MIN_DISTANCE,
+  RAYS_PER_CSS_PIXEL,
   defaultSamplesPerAxis,
+  isBlackHoleQuality,
   isSamplesPerAxis,
   parseBlackHoleOptions,
   type SamplesPerAxis,
@@ -29,6 +32,8 @@ describe('parseBlackHoleOptions defaults', () => {
   it('uses the defaults without warnings when no option is given', () => {
     const options = parseBlackHoleOptions('', STANDARD_DPR)
     expect(options).toEqual({
+      quality: 'medium',
+      pixelRatio: 1,
       elevationDeg: DEFAULT_ELEVATION_DEG,
       distance: DEFAULT_DISTANCE,
       samplesPerAxis: 2,
@@ -186,4 +191,58 @@ describe('BlackHoleView samplesPerAxis check', () => {
       expect(() => new BlackHoleView({ disk, samplesPerAxis: value as SamplesPerAxis })).toThrow(RangeError)
     },
   )
+})
+
+describe('quality presets', () => {
+  it.each([STANDARD_DPR, HIGH_DPR])('trace 1, 4 and 16 rays per CSS pixel at a device pixel ratio of %s', (dpr) => {
+    for (const quality of BLACK_HOLE_QUALITY_NAMES) {
+      const options = parseBlackHoleOptions(`quality=${quality}`, dpr)
+      expect(options.quality).toBe(quality)
+      expect(options.warnings).toEqual([])
+      const rays = options.pixelRatio ** 2 * options.samplesPerAxis ** 2
+      expect(rays).toBe(RAYS_PER_CSS_PIXEL[quality])
+    }
+    expect(RAYS_PER_CSS_PIXEL).toEqual({ low: 1, medium: 4, high: 16 })
+  })
+
+  it('maps each preset to a pixel ratio and rays per pixel', () => {
+    expect(parseBlackHoleOptions('quality=low', HIGH_DPR)).toMatchObject({ pixelRatio: 1, samplesPerAxis: 1 })
+    expect(parseBlackHoleOptions('quality=medium', HIGH_DPR)).toMatchObject({ pixelRatio: 2, samplesPerAxis: 1 })
+    expect(parseBlackHoleOptions('quality=medium', STANDARD_DPR)).toMatchObject({ pixelRatio: 1, samplesPerAxis: 2 })
+    expect(parseBlackHoleOptions('quality=high', STANDARD_DPR)).toMatchObject({ pixelRatio: 2, samplesPerAxis: 2 })
+    // Screens denser than 2× are drawn at 2×, as in the other examples.
+    expect(parseBlackHoleOptions('quality=medium', 3)).toMatchObject({ pixelRatio: 2, samplesPerAxis: 1 })
+  })
+
+  it('is medium without ?quality, as before presets existed', () => {
+    for (const dpr of [STANDARD_DPR, 1.5, HIGH_DPR]) {
+      const options = parseBlackHoleOptions('', dpr)
+      expect(options.quality).toBe('medium')
+      expect(options.samplesPerAxis).toBe(defaultSamplesPerAxis(dpr))
+      expect(options.pixelRatio).toBe(Math.min(dpr, 2))
+    }
+  })
+
+  it('lets a valid ?ss override the preset and ignores an invalid one', () => {
+    expect(parseBlackHoleOptions('quality=low&ss=2', STANDARD_DPR)).toMatchObject({ pixelRatio: 1, samplesPerAxis: 2, warnings: [] })
+    expect(parseBlackHoleOptions('quality=high&ss=1', STANDARD_DPR)).toMatchObject({ pixelRatio: 2, samplesPerAxis: 1, warnings: [] })
+    const invalid = parseBlackHoleOptions('quality=low&ss=abc', STANDARD_DPR)
+    expect(invalid.samplesPerAxis).toBe(1)
+    expect(invalid.warnings).toHaveLength(1)
+    expect(invalid.warnings[0]).toContain('Using the default 1')
+  })
+
+  it.each(['', 'ultra', 'LOW', '1', 'medium '])('falls back to medium with a warning for quality=%j', (value) => {
+    const options = parseBlackHoleOptions(`quality=${encodeURIComponent(value)}`, STANDARD_DPR)
+    expect(options.quality).toBe('medium')
+    expect(options.pixelRatio).toBe(1)
+    expect(options.samplesPerAxis).toBe(2)
+    expect(options.warnings).toHaveLength(1)
+    expect(options.warnings[0]).toContain('quality=')
+  })
+
+  it('recognises only the preset names', () => {
+    for (const name of BLACK_HOLE_QUALITY_NAMES) expect(isBlackHoleQuality(name)).toBe(true)
+    for (const value of ['ultra', 'High', '', null, undefined, 1]) expect(isBlackHoleQuality(value)).toBe(false)
+  })
 })

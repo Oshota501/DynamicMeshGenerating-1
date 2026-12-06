@@ -12,16 +12,19 @@
  * - `?doppler=0` turns off the Doppler shift of the gas.
  * - `?elevation=8&distance=28` place the camera: degrees above the disk plane, clamped to -89 to 89,
  *   and distance in Schwarzschild radii, clamped to 6 to 80 (the orbit controls' limits).
- * - `?ss=2` traces 2 × 2 rays per pixel, `?ss=1` one ray. Only 1 and 2 are accepted; the default
- *   is 2 on standard screens and 1 on high density screens.
+ * - `?quality=low|medium|high` picks a preset: 1, 4 or 16 rays per CSS pixel, from the renderer's
+ *   pixel ratio (1, the screen's up to 2, or 2) and the rays per pixel (`ss` 1, screen dependent, 2).
+ *   The default is `medium`. The selector at the top right reloads the page with another preset.
+ * - `?ss=2` traces 2 × 2 rays per pixel, `?ss=1` one ray, overriding the preset. Only 1 and 2 are
+ *   accepted; without it the preset decides (for `medium`: 2 on standard screens, 1 on high density screens).
  *
- * A value that is not a finite number (or, for `ss`, not 1 or 2) is replaced by the default, a
+ * A value that is not a finite number (or, for `ss`, not 1 or 2, for `quality`, not a preset) is replaced by the default, a
  * value outside its range is clamped, and a small notice on the page lists every correction.
  */
 import { Color, Vector3 } from 'three/webgpu'
 import { AccretionDisk, BlackHoleView, MAX_DISTANCE, MIN_DISTANCE, parseBlackHoleOptions } from './blackhole/index.js'
 import { installCapture } from './capture.js'
-import { createExample, frozenTime, showMessage } from './common.js'
+import { createExample, frozenTime, installQualitySelect, showMessage } from './common.js'
 
 /**
  * Lists corrected URL options in the small notice at the bottom of the page, without covering the
@@ -51,6 +54,9 @@ async function main(): Promise<void> {
   const elevation = (options.elevationDeg * Math.PI) / 180
   const start = new Vector3(0, Math.sin(elevation), Math.cos(elevation)).multiplyScalar(options.distance)
   const { renderer, scene, camera, controls } = await createExample(start)
+  // The quality preset sets the drawn pixels per CSS pixel; `ss` (or the preset) the rays per pixel.
+  renderer.setPixelRatio(options.pixelRatio)
+  installQualitySelect(document.getElementById('quality'), options.quality)
   scene.clear()
   scene.background = new Color(0x000000)
   camera.fov = 36

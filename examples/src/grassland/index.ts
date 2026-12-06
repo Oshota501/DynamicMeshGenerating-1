@@ -10,6 +10,7 @@
  * - {@link SceneLighting}: sun, sky light, cloud shadows, aerial perspective and wind.
  * - {@link renderStill}: renders 4K / 8K PNG stills.
  * - {@link StillQueue}: queues still requests so that each is rendered in turn, in its own animation frame.
+ * - {@link parseGrasslandSettings}: quality presets (grass density, sky resolution, cloud march length).
  *
  * @packageDocumentation
  */
@@ -21,6 +22,19 @@ export type { CloudOptions } from './clouds.js'
 export { GRASS_LEVELS, Meadow } from './grass.js'
 export type { GrassLevel } from './grass.js'
 export { SceneLighting } from './lighting.js'
+export {
+  CLOUD_STEPS_RANGE,
+  DEFAULT_GRASSLAND_QUALITY,
+  GRASSLAND_QUALITY,
+  GRASSLAND_QUALITY_NAMES,
+  GRASS_DENSITY_RANGE,
+  SKY_SCALE_RANGE,
+  bladeCount,
+  isGrasslandQualityName,
+  parseGrasslandSettings,
+  scaleGrassLevels,
+} from './quality.js'
+export type { GrasslandQualityName, GrasslandQualityPreset, GrasslandSettings } from './quality.js'
 export type { WindOptions } from './lighting.js'
 export { SkyDome } from './sky.js'
 export { blobToDataUrl, download, maxStillDimension, renderStill } from './still.js'
