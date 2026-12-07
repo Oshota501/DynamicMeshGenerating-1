@@ -36,7 +36,20 @@ export interface HeightProfile {
 }
 
 export declare function patchHeightMap(map: HeightMap, patch: HeightMapPatch): HeightMap
+
+export interface HeightDerivatives {
+  readonly height: number // h(u, v, t)
+  readonly du: number     // ∂h/∂u
+  readonly dv: number     // ∂h/∂v
+  readonly dt: number     // ∂h/∂t（長さ毎秒。動くのは波だけ）
+}
+
+export declare function evaluateHeightDerivatives(
+  profile: HeightProfile, u: number, v: number, timeSeconds: number,
+): HeightDerivatives
 ```
+
+`evaluateHeightDerivatives()` は高さと偏微分を CPU で求めます。勾配は GPU が法線に使うものと同じで、ハイトマップの範囲外ではクランプした軸の傾きを 0 とします。[衝突判定](collision.md)はこの値から法線と表面速度を求めます。
 
 ## 座標とサンプリング
 

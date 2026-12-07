@@ -6,9 +6,9 @@ TypeScript と Three.js の `WebGPURenderer` を使い、数値で定義した�
 | --- | --- | --- |
 | ![波打つ海](docs/images/sea.gif) | ![編集される壁](docs/images/wall.gif) | ![融合・分離する球](docs/images/spheres.gif) |
 
-| ブラックホール（高さ場の降着円盤 + 重力レンズのレイトレース） |
-| --- |
-| ![ブラックホール](docs/images/blackhole.gif) |
+| ブラックホール（高さ場の降着円盤 + 重力レンズのレイトレース） | 波打つ床を転がる球（`DynamicMeshCollider` + 固定タイムステップの物理） |
+| --- | --- |
+| ![ブラックホール](docs/images/blackhole.gif) | ![波打つ床を転がる球](docs/images/physics.gif) |
 
 上の画像は `examples/` のサンプルを実際に WebGPU で描画したものです（[撮影方法](#readme-の画像を撮り直す)）。
 
@@ -16,6 +16,7 @@ TypeScript と Three.js の `WebGPURenderer` を使い、数値で定義した�
 
 - **SDF の三角形化** — 球、箱、平面を寸法と合成順で定義し、指定範囲内で評価値がゼロになる面を GPU で三角形化します。形がつながったり分かれたりするときも、GPU が生成した頂点数で間接描画します。
 - **高さ場の変形** — 波とハイトマップを使って、固定格子の頂点と法線を GPU 上で更新します。同じ高さの定義を水平な海と垂直な壁に使えます。
+- **衝突判定** — `DynamicMeshCollider` が描画と同じ高さ場を CPU で評価し、球との接触点・法線・めり込み量・表面速度を返します。GPU から読み戻さずに、波打つ床の上で球を転がす物理を組めます（重力や摩擦などの更新は呼び出し側が行います）。
 - **Three.js との統合** — どちらも `DynamicMeshGenerator` としてシーンに追加できます。毎フレーム `tick(timeSeconds)` を呼んで GPU に生成を指示し、その後に `renderer.render()` で三角形を描画します。
 
 ## インストール
@@ -134,7 +135,7 @@ npm run test:package  # npm pack した配布物を空のプロジェクトに�
 
 ```sh
 npm run examples &          # サンプルを起動
-npm run capture             # docs/images/ に PNG と GIF を書き出す（sea / wall / spheres / blackhole を個別に指定可）
+npm run capture             # docs/images/ に PNG と GIF を書き出す（sea / wall / spheres / blackhole / physics を個別に指定可）
 ```
 
 ## 目次
@@ -143,9 +144,10 @@ npm run capture             # docs/images/ に PNG と GIF を書き出す（sea
 2. [高さ場の API](docs/height-field.md) — 波の設定、ハイトマップの部分編集、壁と海の座標
 3. [DynamicMeshGenerator の API](docs/dynamic-mesh.md) — 初期化、高さ場と SDF の生成方法、シェーダーからの高さの参照、更新と解放
 4. [SDF からのメッシュ生成](docs/sdf-mesh.md) — 3D 格子、三角形化、GPU バッファー、間接描画
-5. [用途別の対応範囲](docs/use-cases.md) — 水面、草原、液体、煙や雲、メッシュ破壊
-6. [npm 配布要件](docs/distribution.md) — GitHub からのインストール、パッケージ構成、受け入れ確認
-7. [実装規約とサンプル要件](docs/development.md) — 英語の TSDoc／JSDoc、`index.ts`、実行可能なサンプル
+5. [衝突判定](docs/collision.md) — `DynamicMeshCollider` と `Collidable`、座標系・時刻・法線の向き、物理サンプル
+6. [用途別の対応範囲](docs/use-cases.md) — 水面、草原、液体、煙や雲、メッシュ破壊
+7. [npm 配布要件](docs/distribution.md) — GitHub からのインストール、パッケージ構成、受け入れ確認
+8. [実装規約とサンプル要件](docs/development.md) — 英語の TSDoc／JSDoc、`index.ts`、実行可能なサンプル
 
 ## 静止画
 
@@ -160,6 +162,10 @@ npm run capture             # docs/images/ に PNG と GIF を書き出す（sea
 | ブラックホール | 斜め上から（`?elevation=35`） | 背景を経緯線にした確認用表示（`?sky=grid`） |
 | --- | --- | --- |
 | ![ブラックホール](docs/images/blackhole.png) | ![斜め上から見たブラックホール](docs/images/blackhole-above.png) | ![経緯線の背景で見た重力レンズ](docs/images/blackhole-grid.png) |
+
+| 波打つ床を転がる球（`?t=6`） |
+| --- |
+| ![波打つ床を転がる球](docs/images/physics.png) |
 
 | 草原（8K で書き出して縮小） |
 | --- |
