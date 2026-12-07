@@ -243,3 +243,72 @@ export function evaluateHeight(profile: HeightProfile, u: number, v: number, tim
   if (profile.heightMap) height += sampleHeightMap(profile.heightMap, u, v)
   return height
 }
+
+/** Height and its partial derivatives at one point and time, returned by {@link evaluateHeightDerivatives}. */
+export interface HeightDerivatives {
+  /** `height(u, v, t)` in scene units. */
+  readonly height: number
+  /** `∂height/∂u`, dimensionless. */
+  readonly du: number
+  /** `∂height/∂v`, dimensionless. */
+  readonly dv: number
+  /** `∂height/∂t` in scene units per second. Only the waves move, so the map never contributes. */
+  readonly dt: number
+}
+
+/**
+ * Evaluates `height(u, v, t)` together with its partial derivatives on the CPU. The gradient matches
+ * the one the GPU uses for the mesh normals: inside a map cell it is the derivative of the bilinear
+ * interpolation, and outside the map (where the map is clamped to its edge samples) the map adds no
+ * slope along the clamped axis.
+ *
+ * @param profile - A validated profile.
+ * @param u - First surface coordinate in scene units.
+ * @param v - Second surface coordinate in scene units.
+ * @param timeSeconds - Time in seconds.
+ * @returns Height, spatial gradient and time derivative.
+ */
+export function evaluateHeightDerivatives(
+  profile: HeightProfile,
+  u: number,
+  v: number,
+  timeSeconds: number,
+): HeightDerivatives {
+  let height = 0
+  let du = 0
+  let dv = 0
+  let dt = 0
+  for (const wave of profile.waves) {
+    const k = (2 * Math.PI) / wave.wavelength
+    const along = wave.direction[0] * u + wave.direction[1] * v
+    const theta = k * (along - wave.speed * timeSeconds) + (wave.phase ?? 0)
+    height += wave.amplitude * Math.sin(theta)
+    const slope = wave.amplitude * k * Math.cos(theta)
+    du += slope * wave.direction[0]
+    dv += slope * wave.direction[1]
+    dt -= slope * wave.speed
+  }
+  const map = profile.heightMap
+  if (map) {
+    const [columns, rows] = map.resolution
+    const cMax = columns - 1
+    const rMax = rows - 1
+    const fxRaw = ((u - map.origin[0]) / map.size[0]) * cMax
+    const fyRaw = ((v - map.origin[1]) / map.size[1]) * rMax
+    const fx = Math.min(Math.max(fxRaw, 0), cMax)
+    const fy = Math.min(Math.max(fyRaw, 0), rMax)
+    const x0 = Math.min(Math.floor(fx), columns - 2)
+    const y0 = Math.min(Math.floor(fy), rows - 2)
+    const tx = fx - x0
+    const ty = fy - y0
+    const i00 = y0 * columns + x0
+    const s00 = map.samples[i00] ?? 0
+    const s10 = map.samples[i00 + 1] ?? 0
+    const s01 = map.samples[i00 + columns] ?? 0
+    const s11 = map.samples[i00 + columns + 1] ?? 0
+    height += (s00 * (1 - tx) + s10 * tx) * (1 - ty) + (s01 * (1 - tx) + s11 * tx) * ty
+    if (fxRaw >= 0 && fxRaw <= cMax) du += ((s10 - s00) * (1 - ty) + (s11 - s01) * ty) * (cMax / map.size[0])
+    if (fyRaw >= 0 && fyRaw <= rMax) dv += ((s01 - s00) * (1 - tx) + (s11 - s10) * tx) * (rMax / map.size[1])
+  }
+  return { height, du, dv, dt }
+}

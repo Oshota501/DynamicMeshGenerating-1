@@ -9,9 +9,11 @@
 export type { HeightMap, HeightMapPatch, HeightProfile, SurfaceOrientation, Wave } from './types.js'
 export {
   evaluateHeight,
+  evaluateHeightDerivatives,
   heightBound,
   patchHeightMap,
   sampleHeightMap,
   validateHeightMap,
   validateHeightProfile,
+  type HeightDerivatives,
 } from './profile.js'

@@ -245,6 +245,24 @@ export class DynamicMeshGenerator extends Mesh<BufferGeometry, MeshStandardNodeM
   }
 
   /**
+   * The grid of a height field mesh (a validated, frozen snapshot), or `null` for meshes created
+   * with {@link fromSdf}.
+   */
+  get gridSurface(): GridSurface | null {
+    return this.driver instanceof HeightGridDriver ? this.driver.surface : null
+  }
+
+  /**
+   * The height profile most recently passed to the constructor or {@link setProfile} (a validated,
+   * frozen snapshot), or `null` for meshes created with {@link fromSdf}. A profile passed to
+   * `setProfile()` is returned at once, before the next {@link tick} uploads it to the GPU.
+   * `DynamicMeshCollider.fromMesh()` reads this to compute contacts with the same surface.
+   */
+  get heightProfile(): HeightProfile | null {
+    return this.driver instanceof HeightGridDriver ? this.driver.latestProfile : null
+  }
+
+  /**
    * Replaces the shape of an SDF mesh. Takes effect on the next {@link tick}.
    * When only numbers change, the values are uploaded as uniforms; a different node structure rebuilds the shader.
    *
