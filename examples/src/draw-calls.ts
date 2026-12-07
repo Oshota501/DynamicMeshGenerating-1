@@ -101,20 +101,33 @@ export class DrawCallCounter {
   }
 }
 
+/** Indirect draws in the main pass that are not instance batches, such as an SDF mesh. */
+export interface OtherIndirectDraws {
+  /** How many of the main pass's indirect draws are not batches. */
+  readonly count: number
+  /** What they are, e.g. `local SDF mesh`. */
+  readonly label: string
+}
+
 /**
  * Describes the passes of one frame for an overlay: the shadow passes (nested), the main pass (the
  * outermost pass with indirect draws) and the rest.
  *
  * @param passes - Passes from {@link DrawCallCounter.end}.
+ * @param other - Indirect draws of the main pass that are not instance batches; they are listed apart.
  * @returns A line such as `main 6 draws (4 instanced batches) · shadow 4 draws (4 instanced batches)`.
  */
-export function describePasses(passes: readonly PassDrawCalls[]): string {
+export function describePasses(passes: readonly PassDrawCalls[], other?: OtherIndirectDraws): string {
   const main = passes.filter((p) => !p.nested && p.indirect > 0).sort((a, b) => b.calls - a.calls)[0]
   const parts: string[] = []
-  const label = (p: PassDrawCalls, name: string): string =>
-    `${name} ${p.calls} draw${p.calls === 1 ? '' : 's'} (${p.indirect} instanced batch${p.indirect === 1 ? '' : 'es'})`
-  if (main) parts.push(label(main, 'main'))
-  for (const p of passes) if (p.nested && p.calls > 0) parts.push(label(p, 'shadow'))
+  const label = (p: PassDrawCalls, name: string, extra: OtherIndirectDraws | undefined): string => {
+    const extraCount = extra ? Math.min(extra.count, p.indirect) : 0
+    const batches = p.indirect - extraCount
+    const tail = extraCount > 0 ? ` + ${extraCount} ${extra?.label ?? ''}` : ''
+    return `${name} ${p.calls} draw${p.calls === 1 ? '' : 's'} (${batches} instanced batch${batches === 1 ? '' : 'es'}${tail})`
+  }
+  if (main) parts.push(label(main, 'main', other))
+  for (const p of passes) if (p.nested && p.calls > 0) parts.push(label(p, 'shadow', undefined))
   const others = passes.filter((p) => p !== main && !p.nested).reduce((n, p) => n + p.calls, 0)
   if (others) parts.push(`other passes ${others} draw${others === 1 ? '' : 's'}`)
   return parts.join(' · ')

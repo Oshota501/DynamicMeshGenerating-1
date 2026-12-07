@@ -28,6 +28,7 @@ export default defineConfig({
         grassland: resolve(here, 'grassland.html'),
         physics: resolve(here, 'physics.html'),
         forest: resolve(here, 'forest.html'),
+        rain: resolve(here, 'rain.html'),
       },
     },
   },
