@@ -26,6 +26,7 @@ export default defineConfig({
         spheres: resolve(here, 'spheres.html'),
         blackhole: resolve(here, 'blackhole.html'),
         grassland: resolve(here, 'grassland.html'),
+        physics: resolve(here, 'physics.html'),
       },
     },
   },
