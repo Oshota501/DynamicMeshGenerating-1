@@ -1,0 +1,247 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>DynamicMeshCollider | dynamic-mesh-generating</title><meta name="description" content="Documentation for dynamic-mesh-generating"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="../index.html" class="title">dynamic-mesh-generating</a>
+<div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-menu"></use></svg></a></div></header>
+<div class="container container-main">
+<div class="col-content">
+<div class="tsd-page-title">
+<ul class="tsd-breadcrumb" aria-label="Breadcrumb">
+<li><a href="" aria-current="page">DynamicMeshCollider</a></li></ul>
+<h1>Class DynamicMeshCollider</h1></div>
+<section class="tsd-panel tsd-comment">
+<div class="tsd-comment tsd-typography"><p>Contact queries against a height field surface: the same <code>height(u, v, t)</code> that a
+<a href="DynamicMeshGenerator.html" class="tsd-kind-class">DynamicMeshGenerator</a> created with <code>new DynamicMeshGenerator(...)</code> draws, evaluated on the
+CPU from its waves, height map and time, so nothing is read back from the GPU.</p>
+<ul>
+<li><strong>Coordinates:</strong> queries and results are in world coordinates. The surface lies in its local
+space exactly as the mesh does (<code>u, v</code> along local <code>x, z</code> with height along <code>+y</code> for an <code>xz</code>
+surface; <code>u, v</code> along <code>x, y</code> with height along <code>+z</code> for <code>xy</code>) and is placed in the world by
+<a href="../interfaces/DynamicMeshColliderOptions.html#matrixworld" class="tsd-kind-property">DynamicMeshColliderOptions.matrixWorld</a>.</li>
+<li><strong>Time:</strong> seconds, on the same clock passed to <code>DynamicMeshGenerator.tick()</code>. Pass the time of
+the physics step, which need not be the time of the last rendered frame.</li>
+<li><strong>Normal:</strong> points out of the surface towards growing height, so a sphere is pushed up out of
+a floor even when its centre has sunk below it.</li>
+<li><strong>Responsibility:</strong> the collider only computes contacts. Gravity, friction, restitution and
+integrating positions and velocities belong to the caller or to a physics engine.</li>
+</ul>
+<p>The closest surface point is found by iterated projection onto tangent planes. It is exact on
+planes and converges on smooth waves; on surfaces folded more tightly than the sphere radius
+the contact is the nearest local minimum of the distance.</p>
+</div>
+<div class="tsd-comment tsd-typography">
+<div class="tsd-tag-example">
+<h4 class="tsd-anchor-link" id="example">Example<a href="#example" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><pre><code class="ts"><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">floor</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">DynamicMeshGenerator</span><span class="hl-1">({ </span><span class="hl-4">renderer</span><span class="hl-1">, </span><span class="hl-4">surface</span><span class="hl-1">, </span><span class="hl-4">profile</span><span class="hl-1"> })</span><br/><span class="hl-4">scene</span><span class="hl-1">.</span><span class="hl-0">add</span><span class="hl-1">(</span><span class="hl-4">floor</span><span class="hl-1">)</span><br/><span class="hl-4">floor</span><span class="hl-1">.</span><span class="hl-0">updateMatrixWorld</span><span class="hl-1">()</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">collider</span><span class="hl-1"> = </span><span class="hl-4">DynamicMeshCollider</span><span class="hl-1">.</span><span class="hl-0">fromMesh</span><span class="hl-1">(</span><span class="hl-4">floor</span><span class="hl-1">)</span><br/><br/><span class="hl-7">// Inside a fixed time step:</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">contact</span><span class="hl-1"> = </span><span class="hl-4">collider</span><span class="hl-1">.</span><span class="hl-0">contactSphere</span><span class="hl-1">({ </span><span class="hl-4">center:</span><span class="hl-1"> [</span><span class="hl-4">x</span><span class="hl-1">, </span><span class="hl-4">y</span><span class="hl-1">, </span><span class="hl-4">z</span><span class="hl-1">], </span><span class="hl-4">radius:</span><span class="hl-1"> </span><span class="hl-9">0.3</span><span class="hl-1"> }, </span><span class="hl-4">time</span><span class="hl-1">)</span><br/><span class="hl-3">if</span><span class="hl-1"> (</span><span class="hl-4">contact</span><span class="hl-1">) {</span><br/><span class="hl-1">  </span><span class="hl-7">// Push the ball out along contact.normal by contact.penetration and remove the velocity</span><br/><span class="hl-1">  </span><span class="hl-7">// component, relative to contact.surfaceVelocity, that points into the surface.</span><br/><span class="hl-1">}</span>
+</code><button type="button">Copy</button></pre>
+
+</div></div></section>
+<section class="tsd-panel">
+<h4>Implements</h4>
+<ul class="tsd-hierarchy">
+<li><a href="../interfaces/Collidable.html" class="tsd-signature-type tsd-kind-interface">Collidable</a></li></ul></section><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/Oshota501/DynamicMeshGenerating-1/blob/63e698160841bfce20e11ddb4b5970e2e8cb75b3/src/collision/dynamic-mesh-collider.ts#L154">src/collision/dynamic-mesh-collider.ts:154</a></li></ul></aside>
+<section class="tsd-panel-group tsd-index-group">
+<section class="tsd-panel tsd-index-panel">
+<details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h5 class="tsd-index-heading uppercase">Index</h5></summary>
+<div class="tsd-accordion-details">
+<section class="tsd-index-section">
+<h3 class="tsd-index-heading tsd-anchor-link" id="constructors">Constructors<a href="#constructors" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-index-list"><a href="#constructor" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Constructor"><use href="../assets/icons.svg#icon-512"></use></svg><span>constructor</span></a>
+</div></section>
+<section class="tsd-index-section">
+<h3 class="tsd-index-heading tsd-anchor-link" id="properties">Properties<a href="#properties" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-index-list"><a href="#bounded" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>bounded</span></a>
+</div></section>
+<section class="tsd-index-section">
+<h3 class="tsd-index-heading tsd-anchor-link" id="methods">Methods<a href="#methods" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-index-list"><a href="#contactsphere" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>contact<wbr/>Sphere</span></a>
+<a href="#setmatrixworld" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>set<wbr/>Matrix<wbr/>World</span></a>
+<a href="#setprofile" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>set<wbr/>Profile</span></a>
+<a href="#frommesh" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>from<wbr/>Mesh</span></a>
+</div></section></div></details></section></section>
+<details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Constructors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h2 class="tsd-anchor-link" id="constructors-1">Constructors<a href="#constructors-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
+<section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="constructor"><span>constructor</span><a href="#constructor" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="constructordynamicmeshcollider"><span class="tsd-signature-keyword">new</span> <span class="tsd-kind-constructor-signature">DynamicMeshCollider</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/DynamicMeshColliderOptions.html" class="tsd-signature-type tsd-kind-interface">DynamicMeshColliderOptions</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="" class="tsd-signature-type tsd-kind-class">DynamicMeshCollider</a><a href="#constructordynamicmeshcollider" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Creates a collider from plain data.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/DynamicMeshColliderOptions.html" class="tsd-signature-type tsd-kind-interface">DynamicMeshColliderOptions</a></span>
+<div class="tsd-comment tsd-typography"><p>Grid, profile, optional transform and edge behaviour.</p>
+</div></li></ul></div>
+<h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">DynamicMeshCollider</a></h4>
+<div class="tsd-comment tsd-typography">
+<div class="tsd-tag-throws">
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>RangeError when an option is invalid.</p>
+</div></div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/Oshota501/DynamicMeshGenerating-1/blob/63e698160841bfce20e11ddb4b5970e2e8cb75b3/src/collision/dynamic-mesh-collider.ts#L174">src/collision/dynamic-mesh-collider.ts:174</a></li></ul></aside></div></li>
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="constructordynamicmeshcollider-1"><span class="tsd-signature-keyword">new</span> <span class="tsd-kind-constructor-signature">DynamicMeshCollider</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/DynamicMeshColliderOptions.html" class="tsd-signature-type tsd-kind-interface">DynamicMeshColliderOptions</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">bounded</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">mesh</span><span class="tsd-signature-symbol">:</span> <a href="DynamicMeshGenerator.html" class="tsd-signature-type tsd-kind-class">DynamicMeshGenerator</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="" class="tsd-signature-type tsd-kind-class">DynamicMeshCollider</a><a href="#constructordynamicmeshcollider-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Internal: creates a collider that follows a mesh. Use <a href="#frommesh" class="tsd-kind-method">DynamicMeshCollider.fromMesh</a>.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/DynamicMeshColliderOptions.html" class="tsd-signature-type tsd-kind-interface">DynamicMeshColliderOptions</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">bounded</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">}</span></span>
+<div class="tsd-comment tsd-typography"><p>Ignored grid, profile and transform; only <code>bounded</code> is used.</p>
+</div></li>
+<li><span><span class="tsd-kind-parameter">mesh</span>: <a href="DynamicMeshGenerator.html" class="tsd-signature-type tsd-kind-class">DynamicMeshGenerator</a></span>
+<div class="tsd-comment tsd-typography"><p>The mesh to follow.</p>
+</div></li></ul></div>
+<h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">DynamicMeshCollider</a></h4><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/Oshota501/DynamicMeshGenerating-1/blob/63e698160841bfce20e11ddb4b5970e2e8cb75b3/src/collision/dynamic-mesh-collider.ts#L181">src/collision/dynamic-mesh-collider.ts:181</a></li></ul></aside></div></li></ul></section></section></details>
+<details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h2 class="tsd-anchor-link" id="properties-1">Properties<a href="#properties-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
+<section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="bounded"><code class="tsd-tag">Readonly</code><span>bounded</span><a href="#bounded" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">bounded</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div>
+<div class="tsd-comment tsd-typography"><p>Whether contacts are limited to the grid extent.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/Oshota501/DynamicMeshGenerating-1/blob/63e698160841bfce20e11ddb4b5970e2e8cb75b3/src/collision/dynamic-mesh-collider.ts#L156">src/collision/dynamic-mesh-collider.ts:156</a></li></ul></aside></section></section></details>
+<details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
+<section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="contactsphere"><span>contact<wbr/>Sphere</span><a href="#contactsphere" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="contactsphere-1"><span class="tsd-kind-call-signature">contactSphere</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">sphere</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/SphereQuery.html" class="tsd-signature-type tsd-kind-interface">SphereQuery</a><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">timeSeconds</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/Contact.html" class="tsd-signature-type tsd-kind-interface">Contact</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span><a href="#contactsphere-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Returns the contact between a sphere and the surface at a given time.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">sphere</span>: <a href="../interfaces/SphereQuery.html" class="tsd-signature-type tsd-kind-interface">SphereQuery</a></span>
+<div class="tsd-comment tsd-typography"><p>Centre (world coordinates) and positive radius, in scene units.</p>
+</div></li>
+<li><span><span class="tsd-kind-parameter">timeSeconds</span>: <span class="tsd-signature-type">number</span></span>
+<div class="tsd-comment tsd-typography"><p>Finite time in seconds, on the clock passed to <code>DynamicMeshGenerator.tick()</code>.</p>
+</div></li></ul></div>
+<h4 class="tsd-returns-title">Returns <a href="../interfaces/Contact.html" class="tsd-signature-type tsd-kind-interface">Contact</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span></h4><p>The contact, or <code>null</code> when the sphere is clear of the surface (or, when
+<a href="#bounded" class="tsd-kind-property">bounded</a>, its closest surface point lies outside the grid).</p>
+
+<div class="tsd-comment tsd-typography">
+<div class="tsd-tag-throws">
+<h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>RangeError when the sphere or the time is invalid.</p>
+</div></div><aside class="tsd-sources">
+<p>Implementation of <a href="../interfaces/Collidable.html">Collidable</a>.<a href="../interfaces/Collidable.html#contactsphere">contactSphere</a></p>
+<ul>
+<li>Defined in <a href="https://github.com/Oshota501/DynamicMeshGenerating-1/blob/63e698160841bfce20e11ddb4b5970e2e8cb75b3/src/collision/dynamic-mesh-collider.ts#L264">src/collision/dynamic-mesh-collider.ts:264</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="setmatrixworld"><span>set<wbr/>Matrix<wbr/>World</span><a href="#setmatrixworld" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="setmatrixworld-1"><span class="tsd-kind-call-signature">setMatrixWorld</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">matrixWorld</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/MatrixLike.html" class="tsd-signature-type tsd-kind-interface">MatrixLike</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#setmatrixworld-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Replaces the local to world transform. Takes effect for the next query.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">matrixWorld</span>: <a href="../interfaces/MatrixLike.html" class="tsd-signature-type tsd-kind-interface">MatrixLike</a></span>
+<div class="tsd-comment tsd-typography"><p>Rotation, translation and uniform scale, for example a three.js <code>Matrix4</code>.</p>
+</div></li></ul></div>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4>
+<div class="tsd-comment tsd-typography">
+<div class="tsd-tag-throws">
+<h4 class="tsd-anchor-link" id="throws-2">Throws<a href="#throws-2" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>Error when the collider follows a mesh (move the mesh and call <code>updateMatrixWorld()</code> instead).</p>
+</div>
+<div class="tsd-tag-throws">
+<h4 class="tsd-anchor-link" id="throws-3">Throws<a href="#throws-3" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>RangeError when the matrix is not a similarity transform.</p>
+</div></div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/Oshota501/DynamicMeshGenerating-1/blob/63e698160841bfce20e11ddb4b5970e2e8cb75b3/src/collision/dynamic-mesh-collider.ts#L250">src/collision/dynamic-mesh-collider.ts:250</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="setprofile"><span>set<wbr/>Profile</span><a href="#setprofile" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="setprofile-1"><span class="tsd-kind-call-signature">setProfile</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">profile</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/HeightProfile.html" class="tsd-signature-type tsd-kind-interface">HeightProfile</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#setprofile-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Replaces the waves and height map. Takes effect for the next query.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">profile</span>: <a href="../interfaces/HeightProfile.html" class="tsd-signature-type tsd-kind-interface">HeightProfile</a></span>
+<div class="tsd-comment tsd-typography"><p>The new profile. A validated snapshot is kept.</p>
+</div></li></ul></div>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4>
+<div class="tsd-comment tsd-typography">
+<div class="tsd-tag-throws">
+<h4 class="tsd-anchor-link" id="throws-4">Throws<a href="#throws-4" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>Error when the collider follows a mesh (call <code>mesh.setProfile()</code> instead).</p>
+</div>
+<div class="tsd-tag-throws">
+<h4 class="tsd-anchor-link" id="throws-5">Throws<a href="#throws-5" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>RangeError when the profile is invalid.</p>
+</div></div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/Oshota501/DynamicMeshGenerating-1/blob/63e698160841bfce20e11ddb4b5970e2e8cb75b3/src/collision/dynamic-mesh-collider.ts#L238">src/collision/dynamic-mesh-collider.ts:238</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="frommesh"><code class="tsd-tag">Static</code><span>from<wbr/>Mesh</span><a href="#frommesh" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="frommesh-1"><span class="tsd-kind-call-signature">fromMesh</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">mesh</span><span class="tsd-signature-symbol">:</span> <a href="DynamicMeshGenerator.html" class="tsd-signature-type tsd-kind-class">DynamicMeshGenerator</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">bounded</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="" class="tsd-signature-type tsd-kind-class">DynamicMeshCollider</a><a href="#frommesh-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Creates a collider that follows a height field mesh. Every query reads the mesh's latest
+profile (including one passed to <code>setProfile()</code> but not yet ticked) and its current
+<code>matrixWorld</code>, so call <code>mesh.updateMatrixWorld()</code> after moving the mesh.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">mesh</span>: <a href="DynamicMeshGenerator.html" class="tsd-signature-type tsd-kind-class">DynamicMeshGenerator</a></span>
+<div class="tsd-comment tsd-typography"><p>A height field mesh created with <code>new DynamicMeshGenerator(...)</code>.</p>
+</div></li>
+<li><span><span class="tsd-kind-parameter">options</span>: <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">bounded</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol"> = {}</span></span>
+<div class="tsd-comment tsd-typography"><p><code>bounded</code>: see <a href="../interfaces/DynamicMeshColliderOptions.html#bounded" class="tsd-kind-property">DynamicMeshColliderOptions.bounded</a>. Defaults to <code>true</code>.</p>
+</div></li></ul></div>
+<h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">DynamicMeshCollider</a></h4><p>A new collider.</p>
+
+<div class="tsd-comment tsd-typography">
+<div class="tsd-tag-throws">
+<h4 class="tsd-anchor-link" id="throws-6">Throws<a href="#throws-6" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>Error when the mesh was created with <code>DynamicMeshGenerator.fromSdf()</code>.</p>
+</div></div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/Oshota501/DynamicMeshGenerating-1/blob/63e698160841bfce20e11ddb4b5970e2e8cb75b3/src/collision/dynamic-mesh-collider.ts#L224">src/collision/dynamic-mesh-collider.ts:224</a></li></ul></aside></div></li></ul></section></section></details></div>
+<div class="col-sidebar">
+<div class="page-menu">
+<div class="tsd-navigation settings">
+<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>Settings</h3></summary>
+<div class="tsd-accordion-details">
+<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
+<ul id="tsd-filter-options">
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-protected" name="protected"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Protected</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-external" name="external"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>External</span></label></li></ul></div>
+<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
+<details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>On This Page</h3></summary>
+<div class="tsd-accordion-details">
+<details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Constructors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Constructors</summary>
+<div><a href="#constructor"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Constructor"><use href="../assets/icons.svg#icon-512"></use></svg><span>constructor</span></a></div></details>
+<details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Properties</summary>
+<div><a href="#bounded"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>bounded</span></a></div></details>
+<details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Methods</summary>
+<div><a href="#contactsphere"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>contact<wbr/>Sphere</span></a><a href="#setmatrixworld"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>set<wbr/>Matrix<wbr/>World</span></a><a href="#setprofile"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>set<wbr/>Profile</span></a><a href="#frommesh"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>from<wbr/>Mesh</span></a></div></details></div></details></div>
+<div class="site-menu">
+<nav class="tsd-navigation"><a href="../modules.html">dynamic-mesh-generating</a>
+<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
+<li>Loading...</li></ul></nav></div></div></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>
