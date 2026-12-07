@@ -14,6 +14,7 @@ import {
   type HeightProfile,
   type SdfNode,
 } from 'dynamic-mesh-generating'
+import { checkInstancing } from './instancing.js'
 
 /** One check outcome. */
 interface Result {
@@ -393,6 +394,7 @@ async function main(): Promise<void> {
       check('sampleHeight after dispose throws', e instanceof Error, String(e))
     }
   }
+  await checkInstancing(renderer, check)
   ;(window as unknown as { results: Result[] }).results = results
 }
 

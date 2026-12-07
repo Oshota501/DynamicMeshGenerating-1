@@ -1,0 +1,284 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>dynamic-mesh-generating</title><meta name="description" content="Documentation for dynamic-mesh-generating"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css"/><link rel="stylesheet" href="assets/highlight.css"/><script defer src="assets/main.js"></script><script async src="assets/icons.js" id="tsd-icons-script"></script><script async src="assets/search.js" id="tsd-search-script"></script><script async src="assets/navigation.js" id="tsd-nav-script"></script><script async src="assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="index.html" class="title">dynamic-mesh-generating</a>
+<div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-menu"></use></svg></a></div></header>
+<div class="container container-main">
+<div class="col-content">
+<div class="tsd-page-title">
+<h1>dynamic-mesh-generating</h1></div>
+<div class="tsd-panel tsd-typography"><h1 id="dynamicmeshgenerating" class="tsd-anchor-link">DynamicMeshGenerating<a href="#dynamicmeshgenerating" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>TypeScript と Three.js の <code>WebGPURenderer</code> を使い、数値で定義した形から GPU 上で毎フレームポリゴンメッシュを生成・描画するライブラリーです。レイマーチング作品で見かける球の融合や穴あけを、Three.js のシーンに置ける三角形メッシュで表現します。</p>
+<table>
+<thead>
+<tr>
+<th>波打つ海（<code>xz</code> 高さ場）</th>
+<th>ハイトマップを編集する壁（<code>xy</code> 高さ場）</th>
+<th>融合・分離する二つの球（SDF）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="media/sea.gif" alt="波打つ海"></td>
+<td><img src="media/wall.gif" alt="編集される壁"></td>
+<td><img src="media/spheres.gif" alt="融合・分離する球"></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>ブラックホール（高さ場の降着円盤 + 重力レンズのレイトレース）</th>
+<th>波打つ床を転がる球（<code>DynamicMeshCollider</code> + 固定タイムステップの物理）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="media/blackhole.gif" alt="ブラックホール"></td>
+<td><img src="media/physics.gif" alt="波打つ床を転がる球"></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>風に揺れる 12,000 本の森（<code>DynamicInstances</code>、樹種 × LOD ごとに 1 描画命令）</th>
+<th>雨と、追いついた二滴の合体（GPU 更新のインスタンス + <code>fromSdf()</code> の局所メッシュ）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="media/forest.gif" alt="風に揺れる森"></td>
+<td><img src="media/rain.gif" alt="雨と二滴の合体"></td>
+</tr>
+</tbody>
+</table>
+<p>上の画像は <code>examples/</code> のサンプルを実際に WebGPU で描画したものです（<a href="#readme-%E3%81%AE%E7%94%BB%E5%83%8F%E3%82%92%E6%92%AE%E3%82%8A%E7%9B%B4%E3%81%99">撮影方法</a>）。</p>
+<h2 id="概要" class="tsd-anchor-link">概要<a href="#概要" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<ul>
+<li><strong>SDF の三角形化</strong> — 球、箱、平面を寸法と合成順で定義し、指定範囲内で評価値がゼロになる面を GPU で三角形化します。形がつながったり分かれたりするときも、GPU が生成した頂点数で間接描画します。</li>
+<li><strong>高さ場の変形</strong> — 波とハイトマップを使って、固定格子の頂点と法線を GPU 上で更新します。同じ高さの定義を水平な海と垂直な壁に使えます。</li>
+<li><strong>衝突判定</strong> — <code>DynamicMeshCollider</code> が描画と同じ高さ場を CPU で評価し、球との接触点・法線・めり込み量・表面速度を返します。GPU から読み戻さずに、波打つ床の上で球を転がす物理を組めます（重力や摩擦などの更新は呼び出し側が行います）。</li>
+<li><strong>GPU インスタンシング</strong> — <code>DynamicInstances</code> が多数の物体の ID・姿勢・状態を GPU に置き、TSL で書いた更新処理をインスタンスごとに並列で実行します。<code>createBatch()</code> のバッチは、ジオメトリとマテリアルを共有するインスタンスを 1 つのレンダーパスにつき 1 回の描画命令で描き、距離による LOD や画面外の除外も GPU で選びます（<a href="media/instancing.md">詳細</a>）。</li>
+<li><strong>Three.js との統合</strong> — どちらも <code>DynamicMeshGenerator</code> としてシーンに追加できます。毎フレーム <code>tick(timeSeconds)</code> を呼んで GPU に生成を指示し、その後に <code>renderer.render()</code> で三角形を描画します。</li>
+</ul>
+<h2 id="インストール" class="tsd-anchor-link">インストール<a href="#インストール" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>GitHub リポジトリを指定して npm でインストールします。インストール時に <code>prepare</code> が <code>dist/</code> をビルドします。</p>
+<pre><code class="sh"><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">install</span><span class="hl-1"> </span><span class="hl-2">three@0.187</span><span class="hl-1"> </span><span class="hl-2">github:Oshota501/DynamicMeshGenerating-1</span>
+</code><button type="button">Copy</button></pre>
+
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">DynamicMeshGenerator</span><span class="hl-1">, </span><span class="hl-3">type</span><span class="hl-1"> </span><span class="hl-4">HeightProfile</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;dynamic-mesh-generating&#39;</span>
+</code><button type="button">Copy</button></pre>
+
+<ul>
+<li><code>three</code> と、その型定義 <code>@types/three</code> は peer dependency です（動作確認済み: どちらも 0.187）。配布する <code>.d.ts</code> が <code>three/webgpu</code> の型を参照するためです。npm 7 以降は peer dependency を自動でインストールするので、上のコマンドだけで TypeScript の <code>strict</code> な型チェックが通ります（<code>moduleResolution</code> は <code>nodenext</code> と <code>bundler</code> で確認済み）。</li>
+<li>peer dependency を自動でインストールしないパッケージマネージャーを使う場合や、アプリの <code>package.json</code> に型定義の版を明記したい場合は、<code>npm install -D @types/three@0.187</code> で追加してください。アプリの <code>@types/three</code> が <code>^0.187.0</code> の範囲外だと、npm は peer dependency の競合としてインストールを中止します。</li>
+</ul>
+<h2 id="使い方" class="tsd-anchor-link">使い方<a href="#使い方" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>await renderer.init()</code> で WebGPU バックエンドを初期化してからメッシュを作り、毎フレーム <code>tick()</code> → <code>renderer.render()</code> の順で呼びます。</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">WebGPURenderer</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;three/webgpu&#39;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">DynamicMeshGenerator</span><span class="hl-1">, </span><span class="hl-4">patchHeightMap</span><span class="hl-1">, </span><span class="hl-3">type</span><span class="hl-1"> </span><span class="hl-4">HeightMap</span><span class="hl-1">, </span><span class="hl-3">type</span><span class="hl-1"> </span><span class="hl-4">HeightProfile</span><span class="hl-1">, </span><span class="hl-3">type</span><span class="hl-1"> </span><span class="hl-4">SdfNode</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;dynamic-mesh-generating&#39;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">renderer</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">WebGPURenderer</span><span class="hl-1">({ </span><span class="hl-4">antialias:</span><span class="hl-1"> </span><span class="hl-5">true</span><span class="hl-1"> })</span><br/><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-4">renderer</span><span class="hl-1">.</span><span class="hl-0">init</span><span class="hl-1">() </span><span class="hl-7">// scene / camera / ライトはアプリ側で用意します</span><br/><br/><span class="hl-7">// 海: 水平な固定格子に複数の波を重ねる</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">profile</span><span class="hl-1">: </span><span class="hl-8">HeightProfile</span><span class="hl-1"> = {</span><br/><span class="hl-1">  </span><span class="hl-4">waves:</span><span class="hl-1"> [</span><br/><span class="hl-1">    { </span><span class="hl-4">amplitude:</span><span class="hl-1"> </span><span class="hl-9">0.35</span><span class="hl-1">, </span><span class="hl-4">wavelength:</span><span class="hl-1"> </span><span class="hl-9">3</span><span class="hl-1">, </span><span class="hl-4">direction:</span><span class="hl-1"> [</span><span class="hl-9">1</span><span class="hl-1">, </span><span class="hl-9">0</span><span class="hl-1">], </span><span class="hl-4">speed:</span><span class="hl-1"> </span><span class="hl-9">0.8</span><span class="hl-1"> },</span><br/><span class="hl-1">    { </span><span class="hl-4">amplitude:</span><span class="hl-1"> </span><span class="hl-9">0.12</span><span class="hl-1">, </span><span class="hl-4">wavelength:</span><span class="hl-1"> </span><span class="hl-9">1</span><span class="hl-1">, </span><span class="hl-4">direction:</span><span class="hl-1"> [</span><span class="hl-9">0</span><span class="hl-1">, </span><span class="hl-9">1</span><span class="hl-1">], </span><span class="hl-4">speed:</span><span class="hl-1"> </span><span class="hl-9">0.4</span><span class="hl-1"> },</span><br/><span class="hl-1">  ],</span><br/><span class="hl-1">}</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">sea</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">DynamicMeshGenerator</span><span class="hl-1">({</span><br/><span class="hl-1">  </span><span class="hl-4">renderer</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-4">surface:</span><span class="hl-1"> { </span><span class="hl-4">orientation:</span><span class="hl-1"> </span><span class="hl-2">&#39;xz&#39;</span><span class="hl-1">, </span><span class="hl-4">size:</span><span class="hl-1"> [</span><span class="hl-9">12</span><span class="hl-1">, </span><span class="hl-9">12</span><span class="hl-1">], </span><span class="hl-4">segments:</span><span class="hl-1"> [</span><span class="hl-9">96</span><span class="hl-1">, </span><span class="hl-9">96</span><span class="hl-1">] },</span><br/><span class="hl-1">  </span><span class="hl-4">profile</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-4">color:</span><span class="hl-1"> </span><span class="hl-9">0x176b87</span><span class="hl-1">,</span><br/><span class="hl-1">})</span><br/><br/><span class="hl-7">// 壁: 垂直な格子。ハイトマップの一部を書き換えて setProfile() で反映</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">flat</span><span class="hl-1">: </span><span class="hl-8">HeightMap</span><span class="hl-1"> = { </span><span class="hl-4">resolution:</span><span class="hl-1"> [</span><span class="hl-9">3</span><span class="hl-1">, </span><span class="hl-9">3</span><span class="hl-1">], </span><span class="hl-4">origin:</span><span class="hl-1"> [-</span><span class="hl-9">6</span><span class="hl-1">, -</span><span class="hl-9">2</span><span class="hl-1">], </span><span class="hl-4">size:</span><span class="hl-1"> [</span><span class="hl-9">12</span><span class="hl-1">, </span><span class="hl-9">4</span><span class="hl-1">], </span><span class="hl-4">samples:</span><span class="hl-1"> [</span><span class="hl-9">0</span><span class="hl-1">, </span><span class="hl-9">0</span><span class="hl-1">, </span><span class="hl-9">0</span><span class="hl-1">, </span><span class="hl-9">0</span><span class="hl-1">, </span><span class="hl-9">0</span><span class="hl-1">, </span><span class="hl-9">0</span><span class="hl-1">, </span><span class="hl-9">0</span><span class="hl-1">, </span><span class="hl-9">0</span><span class="hl-1">, </span><span class="hl-9">0</span><span class="hl-1">] }</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">wall</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">DynamicMeshGenerator</span><span class="hl-1">({</span><br/><span class="hl-1">  </span><span class="hl-4">renderer</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-4">surface:</span><span class="hl-1"> { </span><span class="hl-4">orientation:</span><span class="hl-1"> </span><span class="hl-2">&#39;xy&#39;</span><span class="hl-1">, </span><span class="hl-4">size:</span><span class="hl-1"> [</span><span class="hl-9">12</span><span class="hl-1">, </span><span class="hl-9">4</span><span class="hl-1">], </span><span class="hl-4">segments:</span><span class="hl-1"> [</span><span class="hl-9">96</span><span class="hl-1">, </span><span class="hl-9">32</span><span class="hl-1">] },</span><br/><span class="hl-1">  </span><span class="hl-4">profile:</span><span class="hl-1"> { </span><span class="hl-4">waves:</span><span class="hl-1"> [], </span><span class="hl-4">heightMap:</span><span class="hl-1"> </span><span class="hl-4">flat</span><span class="hl-1"> },</span><br/><span class="hl-1">})</span><br/><span class="hl-4">wall</span><span class="hl-1">.</span><span class="hl-4">position</span><span class="hl-1">.</span><span class="hl-0">set</span><span class="hl-1">(</span><span class="hl-9">0</span><span class="hl-1">, </span><span class="hl-9">2</span><span class="hl-1">, -</span><span class="hl-9">6</span><span class="hl-1">)</span><br/><span class="hl-4">wall</span><span class="hl-1">.</span><span class="hl-0">setProfile</span><span class="hl-1">({ </span><span class="hl-4">waves:</span><span class="hl-1"> [], </span><span class="hl-4">heightMap:</span><span class="hl-1"> </span><span class="hl-0">patchHeightMap</span><span class="hl-1">(</span><span class="hl-4">flat</span><span class="hl-1">, { </span><span class="hl-4">start:</span><span class="hl-1"> [</span><span class="hl-9">1</span><span class="hl-1">, </span><span class="hl-9">1</span><span class="hl-1">], </span><span class="hl-4">size:</span><span class="hl-1"> [</span><span class="hl-9">1</span><span class="hl-1">, </span><span class="hl-9">1</span><span class="hl-1">], </span><span class="hl-4">samples:</span><span class="hl-1"> [</span><span class="hl-9">0.6</span><span class="hl-1">] }) })</span><br/><br/><span class="hl-7">// SDF: 二つの球を smoothUnion でつなぐ</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-0">spheres</span><span class="hl-1"> = (</span><span class="hl-4">half</span><span class="hl-1">: </span><span class="hl-8">number</span><span class="hl-1">): </span><span class="hl-8">SdfNode</span><span class="hl-1"> </span><span class="hl-5">=&gt;</span><span class="hl-1"> ({</span><br/><span class="hl-1">  </span><span class="hl-4">kind:</span><span class="hl-1"> </span><span class="hl-2">&#39;smoothUnion&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-4">radius:</span><span class="hl-1"> </span><span class="hl-9">0.24</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-4">a:</span><span class="hl-1"> { </span><span class="hl-4">kind:</span><span class="hl-1"> </span><span class="hl-2">&#39;transform&#39;</span><span class="hl-1">, </span><span class="hl-4">translation:</span><span class="hl-1"> [-</span><span class="hl-4">half</span><span class="hl-1">, </span><span class="hl-9">0</span><span class="hl-1">, </span><span class="hl-9">0</span><span class="hl-1">], </span><span class="hl-4">child:</span><span class="hl-1"> { </span><span class="hl-4">kind:</span><span class="hl-1"> </span><span class="hl-2">&#39;sphere&#39;</span><span class="hl-1">, </span><span class="hl-4">radius:</span><span class="hl-1"> </span><span class="hl-9">0.65</span><span class="hl-1"> } },</span><br/><span class="hl-1">  </span><span class="hl-4">b:</span><span class="hl-1"> { </span><span class="hl-4">kind:</span><span class="hl-1"> </span><span class="hl-2">&#39;transform&#39;</span><span class="hl-1">, </span><span class="hl-4">translation:</span><span class="hl-1"> [</span><span class="hl-4">half</span><span class="hl-1">, </span><span class="hl-9">0</span><span class="hl-1">, </span><span class="hl-9">0</span><span class="hl-1">], </span><span class="hl-4">child:</span><span class="hl-1"> { </span><span class="hl-4">kind:</span><span class="hl-1"> </span><span class="hl-2">&#39;sphere&#39;</span><span class="hl-1">, </span><span class="hl-4">radius:</span><span class="hl-1"> </span><span class="hl-9">0.65</span><span class="hl-1"> } },</span><br/><span class="hl-1">})</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">blob</span><span class="hl-1"> = </span><span class="hl-4">DynamicMeshGenerator</span><span class="hl-1">.</span><span class="hl-0">fromSdf</span><span class="hl-1">({</span><br/><span class="hl-1">  </span><span class="hl-4">renderer</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-4">field:</span><span class="hl-1"> </span><span class="hl-0">spheres</span><span class="hl-1">(</span><span class="hl-9">0.6</span><span class="hl-1">),</span><br/><span class="hl-1">  </span><span class="hl-4">bounds:</span><span class="hl-1"> { </span><span class="hl-4">min:</span><span class="hl-1"> [-</span><span class="hl-9">2</span><span class="hl-1">, -</span><span class="hl-9">1.25</span><span class="hl-1">, -</span><span class="hl-9">1.25</span><span class="hl-1">], </span><span class="hl-4">max:</span><span class="hl-1"> [</span><span class="hl-9">2</span><span class="hl-1">, </span><span class="hl-9">1.25</span><span class="hl-1">, </span><span class="hl-9">1.25</span><span class="hl-1">] },</span><br/><span class="hl-1">  </span><span class="hl-4">cells:</span><span class="hl-1"> [</span><span class="hl-9">64</span><span class="hl-1">, </span><span class="hl-9">40</span><span class="hl-1">, </span><span class="hl-9">40</span><span class="hl-1">],</span><br/><span class="hl-1">  </span><span class="hl-4">color:</span><span class="hl-1"> </span><span class="hl-9">0x91dc78</span><span class="hl-1">,</span><br/><span class="hl-1">})</span><br/><span class="hl-4">blob</span><span class="hl-1">.</span><span class="hl-4">position</span><span class="hl-1">.</span><span class="hl-0">set</span><span class="hl-1">(</span><span class="hl-9">0</span><span class="hl-1">, </span><span class="hl-9">1.5</span><span class="hl-1">, </span><span class="hl-9">0</span><span class="hl-1">)</span><br/><br/><span class="hl-4">scene</span><span class="hl-1">.</span><span class="hl-0">add</span><span class="hl-1">(</span><span class="hl-4">sea</span><span class="hl-1">, </span><span class="hl-4">wall</span><span class="hl-1">, </span><span class="hl-4">blob</span><span class="hl-1">)</span><br/><span class="hl-4">renderer</span><span class="hl-1">.</span><span class="hl-0">setAnimationLoop</span><span class="hl-1">((</span><span class="hl-4">timeMs</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">t</span><span class="hl-1"> = </span><span class="hl-4">timeMs</span><span class="hl-1"> / </span><span class="hl-9">1000</span><br/><span class="hl-1">  </span><span class="hl-4">blob</span><span class="hl-1">.</span><span class="hl-0">setField</span><span class="hl-1">(</span><span class="hl-0">spheres</span><span class="hl-1">(</span><span class="hl-9">0.85</span><span class="hl-1"> + </span><span class="hl-9">0.35</span><span class="hl-1"> * </span><span class="hl-4">Math</span><span class="hl-1">.</span><span class="hl-0">sin</span><span class="hl-1">(</span><span class="hl-4">t</span><span class="hl-1">))) </span><span class="hl-7">// 数値だけの変更は uniform の更新で済みます</span><br/><span class="hl-1">  </span><span class="hl-4">sea</span><span class="hl-1">.</span><span class="hl-0">tick</span><span class="hl-1">(</span><span class="hl-4">t</span><span class="hl-1">)</span><br/><span class="hl-1">  </span><span class="hl-4">wall</span><span class="hl-1">.</span><span class="hl-0">tick</span><span class="hl-1">(</span><span class="hl-4">t</span><span class="hl-1">)</span><br/><span class="hl-1">  </span><span class="hl-4">blob</span><span class="hl-1">.</span><span class="hl-0">tick</span><span class="hl-1">(</span><span class="hl-4">t</span><span class="hl-1">)</span><br/><span class="hl-1">  </span><span class="hl-4">renderer</span><span class="hl-1">.</span><span class="hl-0">render</span><span class="hl-1">(</span><span class="hl-4">scene</span><span class="hl-1">, </span><span class="hl-4">camera</span><span class="hl-1">)</span><br/><span class="hl-1">})</span>
+</code><button type="button">Copy</button></pre>
+
+<ul>
+<li>公開 API: <code>DynamicMeshGenerator</code>（<code>new</code> / <code>fromSdf</code> / <code>setProfile</code> / <code>setField</code> / <code>tick</code> / <code>sampleHeight</code> / <code>dispose</code>）、<code>patchHeightMap</code>、<code>DynamicMeshCollider</code>、<code>DynamicInstances</code>（<code>createBatch</code> / <code>update</code> / <code>select</code> / <code>tick</code> / <code>setInstance</code> / <code>reset</code> / <code>instanceNodes</code> / <code>dispose</code>）と <code>DynamicInstanceBatch</code>、型（<code>SdfNode</code>、<code>HeightProfile</code>、<code>InstanceFieldSpecs</code> など）。CPU で同じ式を評価する <code>evaluateSdf</code> / <code>evaluateHeight</code> と、検証関数 <code>validateSdfNode</code> / <code>validateHeightProfile</code> も公開しています。</li>
+<li>シェーダーから高さ場を読む: <code>mesh.sampleHeight(u, v)</code> が高さ・勾配・法線の TSL ノード（<code>Node&lt;'float'&gt;</code> など）を返します。草を地形に沿って置く、海を波の高さで塗り分けるといった処理を CPU への読み戻しなしで書けます（<a href="media/dynamic-mesh.md#%E3%82%B7%E3%82%A7%E3%83%BC%E3%83%80%E3%83%BC%E3%81%8B%E3%82%89%E9%AB%98%E3%81%95%E3%82%92%E8%AA%AD%E3%82%80">詳細</a>）。</li>
+<li>不正な値は <code>RangeError</code>、初期化前のレンダラー・WebGL バックエンド・解放済みメッシュへの操作は <code>Error</code> です。詳細は下の目次の各ドキュメントを参照してください。</li>
+</ul>
+<h2 id="サンプル" class="tsd-anchor-link">サンプル<a href="#サンプル" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>examples/</code> に WebGPU 対応ブラウザーで動く 8 つのサンプルがあります。</p>
+<pre><code class="sh"><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">install</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">examples</span><span class="hl-1">   </span><span class="hl-7"># http://localhost:5173/ を開く</span>
+</code><button type="button">Copy</button></pre>
+
+<table>
+<thead>
+<tr>
+<th>サンプル</th>
+<th>ページ</th>
+<th>期待する表示</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>テクスチャ画像なしの波打つ海</td>
+<td><code>sea.html</code></td>
+<td>4 つの波を重ねた水平な海。頂点と法線が毎フレーム更新され、照明で波の凹凸が動いて見える。</td>
+</tr>
+<tr>
+<td>ハイトマップを編集できる壁</td>
+<td><code>wall.html</code></td>
+<td>平らな壁に 1 秒ごとにブラシの編集が <code>patchHeightMap()</code> → <code>setProfile()</code> で反映され、編集した箇所だけ盛り上がる／へこむ。クリックで凸、Shift+クリックで凹を追加できる。</td>
+</tr>
+<tr>
+<td>融合して分離する二つの球</td>
+<td><code>spheres.html</code></td>
+<td><code>fromSdf()</code> と <code>smoothUnion</code> による二つの球が近づいて一つの表面につながり、離れると再び二つに分かれる。</td>
+</tr>
+<tr>
+<td>ブラックホール</td>
+<td><code>blackhole.html</code></td>
+<td>シュワルツシルト・ブラックホールの影（事象の地平面）と、その周りを回る降着円盤。円盤の奥側が光の曲がりで影の上下に回り込んで見え、背景の星は影の周りで円弧状に引き伸ばされる。円盤のガス密度は <code>xz</code> 高さ場の <code>DynamicMeshGenerator</code> で毎フレーム生成する。</td>
+</tr>
+<tr>
+<td>颯爽とした草原</td>
+<td><code>grassland.html</code></td>
+<td>ハイトマップから生成した緑の丘を、風になびく草の葉が覆う。大気散乱の青空にボリュームの積雲が流れ、丘に雲の影を落とす。4K／8K の PNG を保存できる（<a href="media/README.md#%E8%8D%89%E5%8E%9F%E3%81%AE%E3%82%B5%E3%83%B3%E3%83%97%E3%83%AB">詳細</a>）。</td>
+</tr>
+<tr>
+<td>波打つ床を転がる球</td>
+<td><code>physics.html</code></td>
+<td><code>DynamicMeshCollider</code> が床と同じ高さ場から接触を計算し、球が弾んで傾きに沿って転がり、うねりに押し上げられる（<a href="media/collision.md#%E3%82%B5%E3%83%B3%E3%83%97%E3%83%AB">詳細</a>）。</td>
+</tr>
+<tr>
+<td>風に揺れる森</td>
+<td><code>forest.html</code></td>
+<td>高さ場の地形に 12,000 本の針葉樹と広葉樹が立ち、進んでくる突風で揺れる。揺れの状態は GPU 上で更新し、影も一緒に揺れる。樹種 2 × LOD 2 の 4 バッチがそれぞれ 1 つのレンダーパスにつき 1 回の描画命令で描かれ、右上に本数・LOD・描画命令の数・影・解像度・フレーム時間・GPU を表示する（<a href="media/README.md#%E6%A3%AE%E3%81%AE%E3%82%B5%E3%83%B3%E3%83%97%E3%83%AB">詳細</a>）。</td>
+</tr>
+<tr>
+<td>雨と二滴の合体</td>
+<td><code>rain.html</code></td>
+<td>弱い重力で落下速度の異なる 2 万粒の雨が GPU で更新され、近くは球、遠くは細い筋で描かれる。手前では速い粒が遅い粒に追いつき、二滴の周りだけを <code>fromSdf()</code> と <code>smoothUnion</code> で三角形化して一滴に丸め、そのまま画面外へ落ちていく（<a href="media/README.md#%E9%9B%A8%E3%81%AE%E3%82%B5%E3%83%B3%E3%83%97%E3%83%AB">詳細</a>）。</td>
+</tr>
+</tbody>
+</table>
+<p>対応ブラウザー: WebGPU が有効なブラウザー（Chrome / Edge 113 以降、Safari 26 以降、Firefox 141 以降の Windows 版など）。WebGPU が使えない場合はページにメッセージを表示します。URL に <code>?t=2</code> のように時刻を付けると、その時刻で止まった状態を表示します。</p>
+<h2 id="開発" class="tsd-anchor-link">開発<a href="#開発" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<pre><code class="sh"><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">typecheck</span><span class="hl-1">   </span><span class="hl-7"># 型チェック（src / examples / test）</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">test</span><span class="hl-1">            </span><span class="hl-7"># 単体テスト（Vitest、CPU 側の検証・評価）</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">test:gpu</span><span class="hl-1">    </span><span class="hl-7"># 実際のコンピュートシェーダーを動かして GPU の出力を読み戻す検証</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">build</span><span class="hl-1">       </span><span class="hl-7"># dist/ に ESM と .d.ts を出力</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">test:package</span><span class="hl-1">  </span><span class="hl-7"># npm pack した配布物を空のプロジェクトにインストールし、公開 API を型チェック</span>
+</code><button type="button">Copy</button></pre>
+
+<p><code>npm run test:gpu</code> はヘッドレス Chrome の WebGPU（SwiftShader によるソフトウェア実装）で動くため、GPU のない環境でも実行できます。<code>CHROME_PATH</code> で Chrome の場所を指定できます。<code>GPU_TEST_HEADED=1</code> を付けると実際の GPU でウィンドウを開いて実行します。検証内容は、SDF の頂点がゼロ面上にあること、法線が外向きで単位長であること、三角形の向き、閉じた形が水密であること、形が小さくなったフレームや空の結果で前フレームの三角形が残らないこと、高さ場の頂点と法線が CPU の計算と一致すること、インスタンスが ID ごとに GPU で更新されて CPU への読み戻しなしで描かれること、1 バッチが 1 つのレンダーパスで 1 回の描画命令になること（影のパスを含む）などです。</p>
+<h3 id="readme-の画像を撮り直す" class="tsd-anchor-link">README の画像を撮り直す<a href="#readme-の画像を撮り直す" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="sh"><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">examples</span><span class="hl-1"> &amp;          </span><span class="hl-7"># サンプルを起動</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">capture</span><span class="hl-1">             </span><span class="hl-7"># spec/images/ に PNG と GIF を書き出す（sea / wall / spheres / blackhole / physics / forest / rain を個別に指定可）</span>
+</code><button type="button">Copy</button></pre>
+
+<h2 id="目次" class="tsd-anchor-link">目次<a href="#目次" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<ol>
+<li><a href="media/field.md">形状データと SDF</a> — 基本形状、変換、合成、単位、符号</li>
+<li><a href="media/height-field.md">高さ場の API</a> — 波の設定、ハイトマップの部分編集、壁と海の座標</li>
+<li><a href="media/dynamic-mesh.md">DynamicMeshGenerator の API</a> — 初期化、高さ場と SDF の生成方法、シェーダーからの高さの参照、更新と解放</li>
+<li><a href="media/sdf-mesh.md">SDF からのメッシュ生成</a> — 3D 格子、三角形化、GPU バッファー、間接描画</li>
+<li><a href="media/collision.md">衝突判定</a> — <code>DynamicMeshCollider</code> と <code>Collidable</code>、座標系・時刻・法線の向き、物理サンプル</li>
+<li><a href="media/instancing.md">GPU インスタンシング</a> — <code>DynamicInstances</code> のインスタンスデータ、更新の順序、バッチと描画命令の数、GPU での選別、解放、性能の記録項目、GPU での衝突検出の検討</li>
+<li><a href="media/use-cases.md">用途別の対応範囲</a> — 水面、草原、液体、煙や雲、メッシュ破壊</li>
+<li><a href="media/distribution.md">npm 配布要件</a> — GitHub からのインストール、パッケージ構成、受け入れ確認</li>
+<li><a href="media/development.md">実装規約とサンプル要件</a> — 英語の TSDoc／JSDoc、<code>index.ts</code>、実行可能なサンプル</li>
+</ol>
+<h2 id="静止画" class="tsd-anchor-link">静止画<a href="#静止画" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<table>
+<thead>
+<tr>
+<th>海</th>
+<th>壁（編集前）</th>
+<th>壁（編集後）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="media/sea.png" alt="海"></td>
+<td><img src="media/wall-before.png" alt="編集前の壁"></td>
+<td><img src="media/wall-after.png" alt="編集後の壁"></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>球（分離）</th>
+<th>球（融合）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="media/spheres-apart.png" alt="分離した球"></td>
+<td><img src="media/spheres-merged.png" alt="融合した球"></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>ブラックホール</th>
+<th>斜め上から（<code>?elevation=35</code>）</th>
+<th>背景を経緯線にした確認用表示（<code>?sky=grid</code>）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="media/blackhole.png" alt="ブラックホール"></td>
+<td><img src="media/blackhole-above.png" alt="斜め上から見たブラックホール"></td>
+<td><img src="media/blackhole-grid.png" alt="経緯線の背景で見た重力レンズ"></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>波打つ床を転がる球（<code>?t=6</code>）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="media/physics.png" alt="波打つ床を転がる球"></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>森（<code>?t=6</code>、12,000 本、影あり）</th>
+<th>雨（<code>?t=7.25</code>、合体中の二滴を局所メッシュで描画）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="media/forest.png" alt="森"></td>
+<td><img src="media/rain.png" alt="雨"></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>草原（8K で書き出して縮小）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="media/grassland.jpg" alt="青空と緑の丘の草原"></td>
+</tr>
+</tbody>
+</table>
+<p>草原の画像は重いため <code>npm run capture</code> の対象外です。実際の GPU で <code>grassland.html?t=12</code> を開き、「Save 8K PNG」で書き出したものを縮小しています。</p>
+</div></div>
+<div class="col-sidebar">
+<div class="page-menu">
+<div class="tsd-navigation settings">
+<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>Settings</h3></summary>
+<div class="tsd-accordion-details">
+<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
+<ul id="tsd-filter-options">
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-protected" name="protected"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Protected</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-external" name="external"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>External</span></label></li></ul></div>
+<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
+<details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>On This Page</h3></summary>
+<div class="tsd-accordion-details"><a href="#dynamicmeshgenerating"><span>Dynamic<wbr/>Mesh<wbr/>Generating</span></a>
+<ul>
+<li><a href="#概要"><span>概要</span></a></li>
+<li><a href="#インストール"><span>インストール</span></a></li>
+<li><a href="#使い方"><span>使い方</span></a></li>
+<li><a href="#サンプル"><span>サンプル</span></a></li>
+<li><a href="#開発"><span>開発</span></a></li>
+<li>
+<ul>
+<li><a href="#readme-の画像を撮り直す"><span>README の画像を撮り直す</span></a></li></ul></li>
+<li><a href="#目次"><span>目次</span></a></li>
+<li><a href="#静止画"><span>静止画</span></a></li></ul></div></details></div>
+<div class="site-menu">
+<nav class="tsd-navigation"><a href="modules.html">dynamic-mesh-generating</a>
+<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
+<li>Loading...</li></ul></nav></div></div></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>
