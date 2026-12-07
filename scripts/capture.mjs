@@ -2,7 +2,7 @@
  * Renders the examples in headless Chrome (WebGPU on SwiftShader, no GPU needed) and writes the
  * README images to docs/images/. Start the examples first with `npm run examples`.
  *
- * Usage: node scripts/capture.mjs [sea|wall|spheres|blackhole ...]
+ * Usage: node scripts/capture.mjs [sea|wall|spheres|blackhole|physics ...]
  * Environment: EXAMPLES_URL (default http://localhost:5173), CHROME_PATH (default /usr/bin/google-chrome).
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -16,7 +16,7 @@ const base = process.env.EXAMPLES_URL ?? 'http://localhost:5173'
 /** Chrome executable. */
 const executablePath = process.env.CHROME_PATH ?? '/usr/bin/google-chrome'
 /** Examples to capture. */
-const only = new Set(process.argv.slice(2).length ? process.argv.slice(2) : ['sea', 'wall', 'spheres', 'blackhole'])
+const only = new Set(process.argv.slice(2).length ? process.argv.slice(2) : ['sea', 'wall', 'spheres', 'blackhole', 'physics'])
 /** Chrome flags that enable WebGPU on the SwiftShader software Vulkan driver. */
 const args = [
   '--enable-unsafe-webgpu',
@@ -125,6 +125,12 @@ try {
     const above = await open(browser, 'blackhole', 960, 540, '&elevation=35')
     await still(above, 2, 'docs/images/blackhole-above.png')
     await above.close()
+  }
+  if (only.has('physics')) {
+    const physics = await open(browser, 'physics', 960, 540)
+    await still(physics, 6, 'docs/images/physics.png')
+    await gif(physics, 0, 8, 48, 166, 'docs/images/physics.gif')
+    await physics.close()
   }
 } finally {
   await browser.close()

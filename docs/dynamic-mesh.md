@@ -38,6 +38,8 @@ export declare class DynamicMeshGenerator extends Mesh<BufferGeometry, MeshStand
   tick(timeSeconds: number): void
   sampleHeight(u: FloatNodeInput, v: FloatNodeInput): HeightFieldSample
   readonly heightFieldVersion: number
+  readonly gridSurface: GridSurface | null      // 高さ場メッシュの格子。SDF メッシュでは null
+  readonly heightProfile: HeightProfile | null  // 最後に渡したプロファイル（tick 前のものを含む）。SDF メッシュでは null
   dispose(): void
 }
 ```
@@ -115,3 +117,5 @@ renderer.setAnimationLoop((timeMs) => {
 ```
 
 この例では、メッシュが2つあるのでコンピュートはフレームあたり2ディスパッチです。
+
+`gridSurface` と `heightProfile` は、[衝突判定](collision.md)の `DynamicMeshCollider.fromMesh()` がメッシュと同じ高さ場を CPU で評価するために使います。どちらも検証済みで凍結したスナップショットです。

@@ -61,7 +61,7 @@ export class HeightGridDriver implements MeshDriver {
   /** Renderer used for compute dispatches. */
   private readonly renderer: WebGPURenderer
   /** Validated grid description. */
-  private readonly surface: GridSurface
+  readonly surface: GridSurface
   /** Owned geometry. */
   private readonly geometry: BufferGeometry
   /** Number of grid vertices. */
@@ -80,6 +80,8 @@ export class HeightGridDriver implements MeshDriver {
   private compute: TslNode
   /** Profile to apply on the next tick, if any. */
   private pending: HeightProfile | null = null
+  /** The profile most recently passed to the constructor or {@link setProfile}, applied or pending. */
+  latestProfile: HeightProfile
   /** Number of times a profile with a different structure replaced the GPU code. */
   private structureVersion = 0
 
@@ -149,6 +151,7 @@ export class HeightGridDriver implements MeshDriver {
       .toVarying('vDmgNormal')
       .normalize()
 
+    this.latestProfile = profile
     this.gpuProfile = new GpuHeightProfile(profile, this.time)
     this.compute = this.buildCompute()
     this.setBounds(profile)
@@ -189,6 +192,7 @@ export class HeightGridDriver implements MeshDriver {
    */
   setProfile(profile: HeightProfile): void {
     this.pending = profile
+    this.latestProfile = profile
   }
 
   /**
