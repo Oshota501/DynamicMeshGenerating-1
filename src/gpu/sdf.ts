@@ -142,11 +142,10 @@ export class GpuSdfField {
       case 'heightSurface': {
         const gpu = new GpuHeightProfile(node.profile, time)
         this.heightProfiles.push(gpu)
-        const map = node.profile.heightMap
         const xz = node.orientation === 'xz'
         return {
           build: (p) => {
-            const fn = gpu.heightFunction(map?.resolution[0] ?? 0, map?.resolution[1] ?? 0)
+            const fn = gpu.heightFunction()
             return xz ? p.y.sub(fn(p.x, p.z).x) : p.z.sub(fn(p.x, p.y).x)
           },
           update: (n) => gpu.update((n as typeof node).profile),

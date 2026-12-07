@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Breezy grassland · dynamic-mesh-generating</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <style>
+      /* body-qualified so these win over style.css, which the production build links after this block */
+      body #info { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
+      body #info a { color: #fff; }
+      #tools { position: absolute; top: 8px; right: 10px; display: flex; gap: 6px; align-items: center; }
+      #tools button { font: 13px system-ui, sans-serif; padding: 4px 10px; border-radius: 6px; border: 0; background: rgba(255, 255, 255, 0.82); color: #12303d; cursor: pointer; }
+      #tools button:disabled { opacity: 0.55; cursor: progress; }
+      #tools select { font: 13px system-ui, sans-serif; padding: 3px 6px; border-radius: 6px; border: 0; background: rgba(255, 255, 255, 0.82); color: #12303d; }
+      #status { color: #fff; font-size: 13px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
+    </style>
+  </head>
+  <body>
+    <div id="info"><a href="./index.html">examples</a> · Breezy grassland · drag to look around, wheel to zoom</div>
+    <div id="tools"><span id="status"></span><label><select id="quality" title="Quality: grass density, sky resolution and cloud march length"><option value="low">Low quality</option><option value="medium">Medium quality</option><option value="high">High quality</option></select></label><button id="save4k">Save 4K PNG</button><button id="save8k">Save 8K PNG</button></div>
+    <div id="message" hidden></div>
+    <script type="module" src="./src/grassland.ts"></script>
+  </body>
+</html>

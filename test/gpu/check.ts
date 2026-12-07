@@ -3,7 +3,17 @@
  * Run with `npm run test:gpu`; results are posted to `window.results`.
  */
 import { Color, PerspectiveCamera, Scene, StorageBufferAttribute, WebGPURenderer, type IndirectStorageBufferAttribute } from 'three/webgpu'
-import { DynamicMeshGenerator, evaluateHeight, evaluateSdf, validateHeightProfile, validateSdfNode, type SdfNode } from 'dynamic-mesh-generating'
+import { Fn, float, instanceIndex, storage, vec4 } from 'three/tsl'
+import {
+  DynamicMeshGenerator,
+  evaluateHeight,
+  evaluateSdf,
+  patchHeightMap,
+  validateHeightProfile,
+  validateSdfNode,
+  type HeightProfile,
+  type SdfNode,
+} from 'dynamic-mesh-generating'
 
 /** One check outcome. */
 interface Result {
@@ -67,6 +77,72 @@ async function runSdf(renderer: WebGPURenderer, mesh: DynamicMeshGenerator, scen
   const pos = new Float32Array(await renderer.getArrayBufferAsync(d.positions))
   const nrm = new Float32Array(await renderer.getArrayBufferAsync(d.normals))
   return { count, args, pos, nrm }
+}
+
+/** Vertex columns and rows of the height grids in the checks (16 × 12 segments). */
+const GRID_COLUMNS = 17
+/** See {@link GRID_COLUMNS}. */
+const GRID_ROWS = 13
+
+/**
+ * Runs a compute shader that evaluates `grid.sampleHeight()` at every vertex of the 4 × 3 test grid
+ * and reads back `(height, normal)` per vertex. This is how an application reads the height field
+ * from its own shader.
+ *
+ * @param renderer - Renderer.
+ * @param grid - Height field mesh with `size: [4, 3]` and `segments: [16, 12]`, already ticked.
+ * @returns `vec4(height, normal)` per vertex.
+ */
+async function sampleAtVertices(renderer: WebGPURenderer, grid: DynamicMeshGenerator): Promise<Float32Array> {
+  const count = GRID_COLUMNS * GRID_ROWS
+  const out = new StorageBufferAttribute(new Float32Array(count * 4), 4)
+  const buffer = storage(out, 'vec4', count)
+  const compute = Fn(() => {
+    const u = float(instanceIndex.mod(GRID_COLUMNS)).mul(0.25).sub(2)
+    const v = float(instanceIndex.div(GRID_COLUMNS)).mul(0.25).sub(1.5)
+    const sample = grid.sampleHeight(u, v)
+    buffer.element(instanceIndex).assign(vec4(sample.height, sample.normal))
+  })().compute(count)
+  await renderer.computeAsync(compute)
+  const data = new Float32Array(await renderer.getArrayBufferAsync(out))
+  compute.dispose()
+  out.dispose?.()
+  return data
+}
+
+/**
+ * Compares `sampleHeight()` results with the vertices the mesh generated and with the CPU reference.
+ *
+ * @param sampled - Output of {@link sampleAtVertices}.
+ * @param pos - Vertex positions read back from the mesh.
+ * @param nrm - Vertex normals read back from the mesh.
+ * @param orientation - Surface orientation.
+ * @param profile - Profile the mesh uses.
+ * @param t - Time of the last tick.
+ * @returns Largest height and normal differences to the vertices, and largest height difference to the CPU.
+ */
+function compareSamples(
+  sampled: Float32Array,
+  pos: Float32Array,
+  nrm: Float32Array,
+  orientation: 'xz' | 'xy',
+  profile: HeightProfile,
+  t: number,
+): { height: number; normal: number; cpu: number } {
+  const axis = orientation === 'xz' ? 1 : 2
+  let height = 0
+  let normal = 0
+  let cpu = 0
+  for (let row = 0; row < GRID_ROWS; row++) {
+    for (let col = 0; col < GRID_COLUMNS; col++) {
+      const i = row * GRID_COLUMNS + col
+      const h = sampled[i * 4]!
+      height = Math.max(height, Math.abs(h - pos[i * 4 + axis]!))
+      for (let c = 0; c < 3; c++) normal = Math.max(normal, Math.abs(sampled[i * 4 + 1 + c]! - nrm[i * 4 + c]!))
+      cpu = Math.max(cpu, Math.abs(h - evaluateHeight(profile, -2 + col * 0.25, -1.5 + row * 0.25, t)))
+    }
+  }
+  return { height, normal, cpu }
 }
 
 /** Runs every check. */
@@ -194,6 +270,13 @@ async function main(): Promise<void> {
   }
   // Sharp box edges are cut by linear interpolation, so allow half a cell here.
   check('heightSurface and box intersection meshes correctly', wavy.count > 0 && wavyErr < step * 0.5, `vertices=${wavy.count}, max |f| = ${wavyErr.toFixed(4)}`)
+  try {
+    mesh.sampleHeight(0, 0)
+    check('sampleHeight on an SDF mesh throws', false)
+  } catch (e) {
+    check('sampleHeight on an SDF mesh throws', e instanceof Error && !(e instanceof RangeError), String(e))
+  }
+  check('heightFieldVersion is 0 on an SDF mesh', mesh.heightFieldVersion === 0, String(mesh.heightFieldVersion))
   mesh.dispose()
   mesh.dispose()
   try {
@@ -244,6 +327,38 @@ async function main(): Promise<void> {
     check(`height grid ${orientation} positions match the CPU`, err < 1e-4, `max error ${err.toExponential(2)}`)
     check(`height grid ${orientation} normals match the CPU`, nerr < 1e-3, `max error ${nerr.toExponential(2)}`)
 
+    // sampleHeight(): an application shader reads the same heights as the vertices, with waves and a map.
+    const sampled = compareSamples(await sampleAtVertices(renderer, grid), pos, nrm, orientation, profile, t)
+    check(
+      `sampleHeight ${orientation} matches the vertices (waves + map)`,
+      sampled.height < 1e-5 && sampled.normal < 1e-5 && sampled.cpu < 1e-4,
+      `height ${sampled.height.toExponential(2)}, normal ${sampled.normal.toExponential(2)}, CPU ${sampled.cpu.toExponential(2)}`,
+    )
+
+    // A height map edit and a new time reach both the vertices and existing sampleHeight() nodes on the next tick.
+    const edited = validateHeightProfile({
+      ...profile,
+      heightMap: patchHeightMap(profile.heightMap!, { start: [1, 0], size: [2, 2], samples: [0.8, -0.6, 0.4, 0.9] }),
+    })
+    grid.setProfile(edited)
+    const t2 = 2.1
+    grid.tick(t2)
+    renderer.render(scene, camera)
+    const posEdited = new Float32Array(await renderer.getArrayBufferAsync(d.positions))
+    const nrmEdited = new Float32Array(await renderer.getArrayBufferAsync(d.normals))
+    const sampledEdited = compareSamples(await sampleAtVertices(renderer, grid), posEdited, nrmEdited, orientation, edited, t2)
+    check(
+      `sampleHeight ${orientation} follows a height map edit on the next tick`,
+      grid.heightFieldVersion === 0 && sampledEdited.height < 1e-5 && sampledEdited.normal < 1e-5 && sampledEdited.cpu < 1e-4,
+      `version ${grid.heightFieldVersion}, height ${sampledEdited.height.toExponential(2)}, CPU ${sampledEdited.cpu.toExponential(2)}`,
+    )
+    try {
+      grid.sampleHeight(Number.NaN, 0)
+      check('sampleHeight with a non-finite number throws RangeError', false)
+    } catch (e) {
+      check('sampleHeight with a non-finite number throws RangeError', e instanceof RangeError, String(e))
+    }
+
     // Changing the wave count rebuilds the shader.
     grid.setProfile({ waves: [{ amplitude: 0.5, wavelength: 3, direction: [1, 0], speed: 0 }] })
     grid.tick(0)
@@ -254,6 +369,15 @@ async function main(): Promise<void> {
     const expectH = 0.5 * Math.sin(((2 * Math.PI) / 3) * u5)
     const got = orientation === 'xz' ? pos2[k * 4 + 1]! : pos2[k * 4 + 2]!
     check(`height grid ${orientation} setProfile applies on the next tick`, Math.abs(got - expectH) < 1e-4, `${got.toFixed(4)} vs ${expectH.toFixed(4)}`)
+    // The structure changed: the version tells the application to rebuild its sampleHeight() nodes.
+    const rebuilt = validateHeightProfile({ waves: [{ amplitude: 0.5, wavelength: 3, direction: [1, 0], speed: 0 }] })
+    const nrm2 = new Float32Array(await renderer.getArrayBufferAsync(d.normals))
+    const sampled2 = compareSamples(await sampleAtVertices(renderer, grid), pos2, nrm2, orientation, rebuilt, 0)
+    check(
+      `sampleHeight ${orientation} after a structure change (version ${grid.heightFieldVersion})`,
+      grid.heightFieldVersion === 1 && sampled2.height < 1e-5 && sampled2.cpu < 1e-4,
+      `height ${sampled2.height.toExponential(2)}, CPU ${sampled2.cpu.toExponential(2)}`,
+    )
     try {
       grid.setField({ kind: 'sphere', radius: 1 })
       check('setField on a height grid throws', false)
@@ -262,6 +386,12 @@ async function main(): Promise<void> {
     }
     scene.remove(grid)
     grid.dispose()
+    try {
+      grid.sampleHeight(0, 0)
+      check('sampleHeight after dispose throws', false)
+    } catch (e) {
+      check('sampleHeight after dispose throws', e instanceof Error, String(e))
+    }
   }
   ;(window as unknown as { results: Result[] }).results = results
 }

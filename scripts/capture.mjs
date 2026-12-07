@@ -2,7 +2,7 @@
  * Renders the examples in headless Chrome (WebGPU on SwiftShader, no GPU needed) and writes the
  * README images to docs/images/. Start the examples first with `npm run examples`.
  *
- * Usage: node scripts/capture.mjs [sea|wall|spheres ...]
+ * Usage: node scripts/capture.mjs [sea|wall|spheres|blackhole ...]
  * Environment: EXAMPLES_URL (default http://localhost:5173), CHROME_PATH (default /usr/bin/google-chrome).
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -16,7 +16,7 @@ const base = process.env.EXAMPLES_URL ?? 'http://localhost:5173'
 /** Chrome executable. */
 const executablePath = process.env.CHROME_PATH ?? '/usr/bin/google-chrome'
 /** Examples to capture. */
-const only = new Set(process.argv.slice(2).length ? process.argv.slice(2) : ['sea', 'wall', 'spheres'])
+const only = new Set(process.argv.slice(2).length ? process.argv.slice(2) : ['sea', 'wall', 'spheres', 'blackhole'])
 /** Chrome flags that enable WebGPU on the SwiftShader software Vulkan driver. */
 const args = [
   '--enable-unsafe-webgpu',
@@ -35,13 +35,14 @@ const args = [
  * @param {string} page - Page name without extension.
  * @param {number} width - Viewport width.
  * @param {number} height - Viewport height.
+ * @param {string} [query] - Extra URL parameters, starting with `&`.
  * @returns {Promise<import('playwright-core').Page>} The ready page.
  */
-async function open(browser, page, width, height) {
+async function open(browser, page, width, height, query = '') {
   const tab = await browser.newPage({ viewport: { width, height } })
   tab.on('pageerror', (e) => console.error(`[${page}]`, e.message))
   tab.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && console.error(`[${page}]`, m.text()))
-  await tab.goto(`${base}/${page}.html?capture&t=0`)
+  await tab.goto(`${base}/${page}.html?capture&t=0${query}`)
   await tab.waitForFunction(() => typeof window.capture === 'function', null, { timeout: 600000 })
   return tab
 }
@@ -112,6 +113,18 @@ try {
     await still(spheres, -1.5708, 'docs/images/spheres-merged.png')
     await gif(spheres, 0, 2 * Math.PI, 24, 120, 'docs/images/spheres.gif')
     await spheres.close()
+  }
+  if (only.has('blackhole')) {
+    const blackhole = await open(browser, 'blackhole', 960, 540)
+    await still(blackhole, 2, 'docs/images/blackhole.png')
+    await gif(blackhole, 0, 6, 24, 250, 'docs/images/blackhole.gif')
+    await blackhole.close()
+    const grid = await open(browser, 'blackhole', 960, 540, '&sky=grid')
+    await still(grid, 2, 'docs/images/blackhole-grid.png')
+    await grid.close()
+    const above = await open(browser, 'blackhole', 960, 540, '&elevation=35')
+    await still(above, 2, 'docs/images/blackhole-above.png')
+    await above.close()
   }
 } finally {
   await browser.close()

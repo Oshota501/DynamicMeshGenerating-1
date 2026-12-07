@@ -40,6 +40,10 @@ export class GpuHeightProfile {
   private readonly mapSamples: TslNode | null
   /** The shared time uniform in seconds. */
   private readonly time: TslNode
+  /** Map columns, or `0` without a map. */
+  private readonly columns: number
+  /** Map rows, or `0` without a map. */
+  private readonly rows: number
   /** Lazily created TSL function, see {@link heightFunction}. */
   private fn: TslNode | null = null
 
@@ -55,6 +59,8 @@ export class GpuHeightProfile {
     this.waveParams = profile.waves.map(() => uniform(vec4(0, 1, 0, 0)))
     this.waveDirections = profile.waves.map(() => uniform(vec2(1, 0)))
     const map = profile.heightMap
+    this.columns = map ? map.resolution[0] : 0
+    this.rows = map ? map.resolution[1] : 0
     if (map) {
       const count = map.resolution[0] * map.resolution[1]
       this.mapRect = uniform(vec4(0, 0, 1, 1))
@@ -95,53 +101,15 @@ export class GpuHeightProfile {
 
   /**
    * Returns a TSL function `(u: float, v: float) => vec3(height, dh/du, dh/dv)`.
-   * The function is emitted once per shader as a real WGSL function.
+   * The function is emitted as a real WGSL function. three.js generates the code of such a function
+   * once per backend and reuses it in later shaders without registering the uniforms it reads, so use
+   * it in a single shader only (the mesh's own compute shader). Other shaders use {@link evaluate}.
    *
-   * @param columns - Map columns when the profile has a map (taken from the structure key).
-   * @param rows - Map rows when the profile has a map.
    * @returns The TSL function node.
    */
-  heightFunction(columns = 0, rows = 0): TslNode {
+  heightFunction(): TslNode {
     if (this.fn) return this.fn
-    const { waveParams, waveDirections, mapRect, mapSamples, time } = this
-    this.fn = Fn(([u, v]: TslNode[]) => {
-      let h: TslNode = float(0)
-      let du: TslNode = float(0)
-      let dv: TslNode = float(0)
-      waveParams.forEach((params, i) => {
-        const dir = waveDirections[i]
-        const theta = params.y.mul(dir.x.mul(u).add(dir.y.mul(v)).sub(params.z.mul(time))).add(params.w).toVar()
-        h = h.add(params.x.mul(sin(theta)))
-        const slope = params.x.mul(params.y).mul(cos(theta)).toVar()
-        du = du.add(slope.mul(dir.x))
-        dv = dv.add(slope.mul(dir.y))
-      })
-      if (mapRect && mapSamples) {
-        const cMax = float(columns - 1)
-        const rMax = float(rows - 1)
-        const fxRaw = u.sub(mapRect.x).div(mapRect.z).mul(cMax).toVar()
-        const fyRaw = v.sub(mapRect.y).div(mapRect.w).mul(rMax).toVar()
-        const fx = clamp(fxRaw, 0, cMax).toVar()
-        const fy = clamp(fyRaw, 0, rMax).toVar()
-        const x0 = int(min(floor(fx), float(columns - 2))).toVar()
-        const y0 = int(min(floor(fy), float(rows - 2))).toVar()
-        const tx = fx.sub(float(x0)).toVar()
-        const ty = fy.sub(float(y0)).toVar()
-        const i00 = y0.mul(columns).add(x0).toVar()
-        const s00 = mapSamples.element(i00)
-        const s10 = mapSamples.element(i00.add(1))
-        const s01 = mapSamples.element(i00.add(columns))
-        const s11 = mapSamples.element(i00.add(columns + 1))
-        h = h.add(mix(mix(s00, s10, tx), mix(s01, s11, tx), ty))
-        const insideU = fxRaw.greaterThanEqual(0).and(fxRaw.lessThanEqual(cMax))
-        const insideV = fyRaw.greaterThanEqual(0).and(fyRaw.lessThanEqual(rMax))
-        const gu = mix(s10.sub(s00), s11.sub(s01), ty).mul(cMax.div(mapRect.z))
-        const gv = mix(s01.sub(s00), s11.sub(s10), tx).mul(rMax.div(mapRect.w))
-        du = du.add(select(insideU, gu, float(0)))
-        dv = dv.add(select(insideV, gv, float(0)))
-      }
-      return vec3(h, du, dv)
-    }).setLayout({
+    this.fn = Fn(([u, v]: TslNode[]) => this.evaluate(u, v)).setLayout({
       name: uniqueName('dmgHeight'),
       type: 'vec3',
       inputs: [
@@ -150,6 +118,55 @@ export class GpuHeightProfile {
       ],
     })
     return this.fn
+  }
+
+  /**
+   * Builds the TSL expression `vec3(height, dh/du, dh/dv)` at `(u, v)` inline, without a WGSL
+   * function, so every shader that uses it declares the uniforms and the map buffer it reads.
+   * Call it inside a TSL `Fn` (it declares local variables).
+   *
+   * @param u - TSL float `u` coordinate.
+   * @param v - TSL float `v` coordinate.
+   * @returns TSL vec3 node.
+   */
+  evaluate(u: TslNode, v: TslNode): TslNode {
+    const { waveParams, waveDirections, mapRect, mapSamples, time, columns, rows } = this
+    let h: TslNode = float(0)
+    let du: TslNode = float(0)
+    let dv: TslNode = float(0)
+    waveParams.forEach((params, i) => {
+      const dir = waveDirections[i]
+      const theta = params.y.mul(dir.x.mul(u).add(dir.y.mul(v)).sub(params.z.mul(time))).add(params.w).toVar()
+      h = h.add(params.x.mul(sin(theta)))
+      const slope = params.x.mul(params.y).mul(cos(theta)).toVar()
+      du = du.add(slope.mul(dir.x))
+      dv = dv.add(slope.mul(dir.y))
+    })
+    if (mapRect && mapSamples) {
+      const cMax = float(columns - 1)
+      const rMax = float(rows - 1)
+      const fxRaw = u.sub(mapRect.x).div(mapRect.z).mul(cMax).toVar()
+      const fyRaw = v.sub(mapRect.y).div(mapRect.w).mul(rMax).toVar()
+      const fx = clamp(fxRaw, 0, cMax).toVar()
+      const fy = clamp(fyRaw, 0, rMax).toVar()
+      const x0 = int(min(floor(fx), float(columns - 2))).toVar()
+      const y0 = int(min(floor(fy), float(rows - 2))).toVar()
+      const tx = fx.sub(float(x0)).toVar()
+      const ty = fy.sub(float(y0)).toVar()
+      const i00 = y0.mul(columns).add(x0).toVar()
+      const s00 = mapSamples.element(i00)
+      const s10 = mapSamples.element(i00.add(1))
+      const s01 = mapSamples.element(i00.add(columns))
+      const s11 = mapSamples.element(i00.add(columns + 1))
+      h = h.add(mix(mix(s00, s10, tx), mix(s01, s11, tx), ty))
+      const insideU = fxRaw.greaterThanEqual(0).and(fxRaw.lessThanEqual(cMax))
+      const insideV = fyRaw.greaterThanEqual(0).and(fyRaw.lessThanEqual(rMax))
+      const gu = mix(s10.sub(s00), s11.sub(s01), ty).mul(cMax.div(mapRect.z))
+      const gv = mix(s01.sub(s00), s11.sub(s10), tx).mul(rMax.div(mapRect.w))
+      du = du.add(select(insideU, gu, float(0)))
+      dv = dv.add(select(insideV, gv, float(0)))
+    }
+    return vec3(h, du, dv)
   }
 
   /** Frees the map storage buffer on the GPU. */

@@ -4,7 +4,8 @@
  * @packageDocumentation
  */
 
-import { BufferGeometry, Mesh, MeshStandardNodeMaterial, type WebGPURenderer } from 'three/webgpu'
+import { float } from 'three/tsl'
+import { BufferGeometry, Mesh, MeshStandardNodeMaterial, type Node, type WebGPURenderer } from 'three/webgpu'
 import { validateBounds, validateSdfNode } from '../field/sdf.js'
 import type { SdfNode } from '../field/types.js'
 import { requireInteger, requireTuple, validateHeightProfile } from '../height-field/profile.js'
@@ -25,6 +26,40 @@ export interface DynamicMeshGeneratorOptions {
   readonly profile: HeightProfile
   /** Colour as an integer from `0x000000` to `0xffffff`. Defaults to `0xffffff`. */
   readonly color?: number
+}
+
+/** A TSL float input: a float node, or a finite number that becomes a constant. */
+export type FloatNodeInput = Node<'float'> | number
+
+/**
+ * TSL nodes that evaluate the height function of a height field mesh at one point of its surface
+ * plane. Created by {@link DynamicMeshGenerator.sampleHeight}; use them in any node material or
+ * compute shader rendered with the same renderer.
+ */
+export interface HeightFieldSample {
+  /** Height `w` above the surface plane at `(u, v)`, in the mesh's local units. */
+  readonly height: Node<'float'>
+  /**
+   * Partial derivatives `(∂w/∂u, ∂w/∂v)`. Outside the height map the map is clamped to its edge
+   * samples, so there only the waves contribute.
+   */
+  readonly gradient: Node<'vec2'>
+  /** Unit normal in the mesh's local space: the same normal the mesh writes to its vertices. */
+  readonly normal: Node<'vec3'>
+}
+
+/**
+ * Turns a {@link FloatNodeInput} into a TSL node.
+ *
+ * @param value - Node or number.
+ * @param name - Argument name used in error messages.
+ * @returns The node.
+ * @throws RangeError when a number is not finite.
+ */
+function floatNode(value: FloatNodeInput, name: string): Node<'float'> {
+  if (typeof value !== 'number') return value
+  if (!Number.isFinite(value)) throw new RangeError(`${name} must be a finite number or a TSL float node, got ${value}`)
+  return float(value)
 }
 
 /** Marker for the private SDF construction path. */
@@ -154,6 +189,59 @@ export class DynamicMeshGenerator extends Mesh<BufferGeometry, MeshStandardNodeM
     this.assertAlive()
     if (this.driver instanceof SdfDriver) this.driver.setProfile()
     this.driver.setProfile(validateHeightProfile(profile))
+  }
+
+  /**
+   * Builds TSL nodes that read this height field at a point of its surface plane, so shaders can use
+   * the exact heights of the mesh (to place objects on it, colour it by height, ...) without reading
+   * anything back to the CPU. The nodes evaluate the same waves, height map and time as the compute
+   * shader that moves the vertices, so they agree with the vertex positions up to float rounding.
+   *
+   * - **Coordinates:** `u` and `v` are the plane coordinates of the mesh's local space: `(x, z)` for
+   *   an `xz` surface, whose height runs along local `+y`, and `(x, y)` for an `xy` surface, whose
+   *   height runs along local `+z`. The grid covers `±size / 2` around the local origin, but the
+   *   function is defined everywhere: the waves continue and the map is clamped to its edge samples.
+   *   Convert world coordinates to the mesh's local space first if the mesh is moved, rotated or scaled.
+   * - **Time and edits:** the nodes use the time of the latest {@link tick}. A profile passed to
+   *   {@link setProfile} reaches them at the next {@link tick}, together with the vertices, so call
+   *   `tick()` before rendering anything that uses them, as for the mesh itself.
+   * - **Lifetime:** the nodes stay valid until {@link dispose}, and until a {@link tick} applies a
+   *   profile with a different number of waves or a different height map resolution. Such a change
+   *   rebuilds the GPU code and increases {@link heightFieldVersion}; nodes made before it keep the
+   *   values from before the change. Call `sampleHeight()` again and set `material.needsUpdate = true`
+   *   on materials that used the old nodes. Changing only numbers (amplitudes, phases, map samples,
+   *   {@link patchHeightMap} edits) never requires this.
+   *
+   * @example
+   * ```ts
+   * import { mix, positionLocal, smoothstep, vec3 } from 'three/tsl'
+   *
+   * // Foam on the crests of a sea created with orientation 'xz'.
+   * const { height } = sea.sampleHeight(positionLocal.x, positionLocal.z)
+   * sea.material.colorNode = mix(vec3(0.05, 0.3, 0.45), vec3(0.9), smoothstep(0.2, 0.35, height))
+   * ```
+   *
+   * @param u - `u` coordinate in the mesh's local space: a TSL float node, or a finite number.
+   * @param v - `v` coordinate in the mesh's local space: a TSL float node, or a finite number.
+   * @returns Height, gradient and normal nodes at `(u, v)`.
+   * @throws Error when the mesh was created with {@link fromSdf} or has been disposed.
+   * @throws RangeError when `u` or `v` is a number that is not finite.
+   */
+  sampleHeight(u: FloatNodeInput, v: FloatNodeInput): HeightFieldSample {
+    this.assertAlive()
+    if (!(this.driver instanceof HeightGridDriver)) {
+      throw new Error('sampleHeight() is only available on height field meshes created with new DynamicMeshGenerator()')
+    }
+    return this.driver.sample(floatNode(u, 'u'), floatNode(v, 'v'))
+  }
+
+  /**
+   * Starts at `0` and increases by one each time a {@link tick} applies a profile whose number of waves
+   * or height map resolution differs from the previous one. Nodes from {@link sampleHeight} made before
+   * an increase must be recreated (see there). Always `0` for meshes created with {@link fromSdf}.
+   */
+  get heightFieldVersion(): number {
+    return this.driver instanceof HeightGridDriver ? this.driver.version : 0
   }
 
   /**

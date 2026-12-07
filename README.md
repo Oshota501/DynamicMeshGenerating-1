@@ -6,6 +6,10 @@ TypeScript と Three.js の `WebGPURenderer` を使い、数値で定義した�
 | --- | --- | --- |
 | ![波打つ海](docs/images/sea.gif) | ![編集される壁](docs/images/wall.gif) | ![融合・分離する球](docs/images/spheres.gif) |
 
+| ブラックホール（高さ場の降着円盤 + 重力レンズのレイトレース） |
+| --- |
+| ![ブラックホール](docs/images/blackhole.gif) |
+
 上の画像は `examples/` のサンプルを実際に WebGPU で描画したものです（[撮影方法](#readme-の画像を撮り直す)）。
 
 ## 概要
@@ -16,7 +20,7 @@ TypeScript と Three.js の `WebGPURenderer` を使い、数値で定義した�
 
 ## インストール
 
-GitHub リポジトリを指定して npm でインストールします。`three` は peer dependency です（動作確認済み: `three@0.187`）。インストール時に `prepare` が `dist/` をビルドします。
+GitHub リポジトリを指定して npm でインストールします。インストール時に `prepare` が `dist/` をビルドします。
 
 ```sh
 npm install three@0.187 github:Oshota501/DynamicMeshGenerating-1
@@ -25,6 +29,9 @@ npm install three@0.187 github:Oshota501/DynamicMeshGenerating-1
 ```ts
 import { DynamicMeshGenerator, type HeightProfile } from 'dynamic-mesh-generating'
 ```
+
+- `three` と、その型定義 `@types/three` は peer dependency です（動作確認済み: どちらも 0.187）。配布する `.d.ts` が `three/webgpu` の型を参照するためです。npm 7 以降は peer dependency を自動でインストールするので、上のコマンドだけで TypeScript の `strict` な型チェックが通ります（`moduleResolution` は `nodenext` と `bundler` で確認済み）。
+- peer dependency を自動でインストールしないパッケージマネージャーを使う場合や、アプリの `package.json` に型定義の版を明記したい場合は、`npm install -D @types/three@0.187` で追加してください。アプリの `@types/three` が `^0.187.0` の範囲外だと、npm は peer dependency の競合としてインストールを中止します。
 
 ## 使い方
 
@@ -88,12 +95,13 @@ renderer.setAnimationLoop((timeMs) => {
 })
 ```
 
-- 公開 API: `DynamicMeshGenerator`（`new` / `fromSdf` / `setProfile` / `setField` / `tick` / `dispose`）、`patchHeightMap`、型（`SdfNode`、`HeightProfile` など）。CPU で同じ式を評価する `evaluateSdf` / `evaluateHeight` と、検証関数 `validateSdfNode` / `validateHeightProfile` も公開しています。
+- 公開 API: `DynamicMeshGenerator`（`new` / `fromSdf` / `setProfile` / `setField` / `tick` / `sampleHeight` / `dispose`）、`patchHeightMap`、型（`SdfNode`、`HeightProfile` など）。CPU で同じ式を評価する `evaluateSdf` / `evaluateHeight` と、検証関数 `validateSdfNode` / `validateHeightProfile` も公開しています。
+- シェーダーから高さ場を読む: `mesh.sampleHeight(u, v)` が高さ・勾配・法線の TSL ノード（`Node<'float'>` など）を返します。草を地形に沿って置く、海を波の高さで塗り分けるといった処理を CPU への読み戻しなしで書けます（[詳細](docs/dynamic-mesh.md#シェーダーから高さを読む)）。
 - 不正な値は `RangeError`、初期化前のレンダラー・WebGL バックエンド・解放済みメッシュへの操作は `Error` です。詳細は下の目次の各ドキュメントを参照してください。
 
 ## サンプル
 
-`examples/` に WebGPU 対応ブラウザーで動く 3 つのサンプルがあります。
+`examples/` に WebGPU 対応ブラウザーで動く 5 つのサンプルがあります。
 
 ```sh
 npm install
@@ -105,6 +113,8 @@ npm run examples   # http://localhost:5173/ を開く
 | テクスチャ画像なしの波打つ海 | `sea.html` | 4 つの波を重ねた水平な海。頂点と法線が毎フレーム更新され、照明で波の凹凸が動いて見える。 |
 | ハイトマップを編集できる壁 | `wall.html` | 平らな壁に 1 秒ごとにブラシの編集が `patchHeightMap()` → `setProfile()` で反映され、編集した箇所だけ盛り上がる／へこむ。クリックで凸、Shift+クリックで凹を追加できる。 |
 | 融合して分離する二つの球 | `spheres.html` | `fromSdf()` と `smoothUnion` による二つの球が近づいて一つの表面につながり、離れると再び二つに分かれる。 |
+| ブラックホール | `blackhole.html` | シュワルツシルト・ブラックホールの影（事象の地平面）と、その周りを回る降着円盤。円盤の奥側が光の曲がりで影の上下に回り込んで見え、背景の星は影の周りで円弧状に引き伸ばされる。円盤のガス密度は `xz` 高さ場の `DynamicMeshGenerator` で毎フレーム生成する。 |
+| 颯爽とした草原 | `grassland.html` | ハイトマップから生成した緑の丘を、風になびく草の葉が覆う。大気散乱の青空にボリュームの積雲が流れ、丘に雲の影を落とす。4K／8K の PNG を保存できる（[詳細](examples/README.md#草原のサンプル)）。 |
 
 対応ブラウザー: WebGPU が有効なブラウザー（Chrome / Edge 113 以降、Safari 26 以降、Firefox 141 以降の Windows 版など）。WebGPU が使えない場合はページにメッセージを表示します。URL に `?t=2` のように時刻を付けると、その時刻で止まった状態を表示します。
 
@@ -115,6 +125,7 @@ npm run typecheck   # 型チェック（src / examples / test）
 npm test            # 単体テスト（Vitest、CPU 側の検証・評価）
 npm run test:gpu    # 実際のコンピュートシェーダーを動かして GPU の出力を読み戻す検証
 npm run build       # dist/ に ESM と .d.ts を出力
+npm run test:package  # npm pack した配布物を空のプロジェクトにインストールし、公開 API を型チェック
 ```
 
 `npm run test:gpu` はヘッドレス Chrome の WebGPU（SwiftShader によるソフトウェア実装）で動くため、GPU のない環境でも実行できます。`CHROME_PATH` で Chrome の場所を指定できます。`GPU_TEST_HEADED=1` を付けると実際の GPU でウィンドウを開いて実行します。検証内容は、SDF の頂点がゼロ面上にあること、法線が外向きで単位長であること、三角形の向き、閉じた形が水密であること、形が小さくなったフレームや空の結果で前フレームの三角形が残らないこと、高さ場の頂点と法線が CPU の計算と一致することなどです。
@@ -123,14 +134,14 @@ npm run build       # dist/ に ESM と .d.ts を出力
 
 ```sh
 npm run examples &          # サンプルを起動
-npm run capture             # docs/images/ に PNG と GIF を書き出す（sea / wall / spheres を個別に指定可）
+npm run capture             # docs/images/ に PNG と GIF を書き出す（sea / wall / spheres / blackhole を個別に指定可）
 ```
 
 ## 目次
 
 1. [形状データと SDF](docs/field.md) — 基本形状、変換、合成、単位、符号
 2. [高さ場の API](docs/height-field.md) — 波の設定、ハイトマップの部分編集、壁と海の座標
-3. [DynamicMeshGenerator の API](docs/dynamic-mesh.md) — 初期化、高さ場と SDF の生成方法、更新と解放
+3. [DynamicMeshGenerator の API](docs/dynamic-mesh.md) — 初期化、高さ場と SDF の生成方法、シェーダーからの高さの参照、更新と解放
 4. [SDF からのメッシュ生成](docs/sdf-mesh.md) — 3D 格子、三角形化、GPU バッファー、間接描画
 5. [用途別の対応範囲](docs/use-cases.md) — 水面、草原、液体、煙や雲、メッシュ破壊
 6. [npm 配布要件](docs/distribution.md) — GitHub からのインストール、パッケージ構成、受け入れ確認
@@ -145,3 +156,13 @@ npm run capture             # docs/images/ に PNG と GIF を書き出す（sea
 | 球（分離） | 球（融合） |
 | --- | --- |
 | ![分離した球](docs/images/spheres-apart.png) | ![融合した球](docs/images/spheres-merged.png) |
+
+| ブラックホール | 斜め上から（`?elevation=35`） | 背景を経緯線にした確認用表示（`?sky=grid`） |
+| --- | --- | --- |
+| ![ブラックホール](docs/images/blackhole.png) | ![斜め上から見たブラックホール](docs/images/blackhole-above.png) | ![経緯線の背景で見た重力レンズ](docs/images/blackhole-grid.png) |
+
+| 草原（8K で書き出して縮小） |
+| --- |
+| ![青空と緑の丘の草原](docs/images/grassland.jpg) |
+
+草原の画像は重いため `npm run capture` の対象外です。実際の GPU で `grassland.html?t=12` を開き、「Save 8K PNG」で書き出したものを縮小しています。

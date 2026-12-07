@@ -80,6 +80,8 @@ export class HeightGridDriver implements MeshDriver {
   private compute: TslNode
   /** Profile to apply on the next tick, if any. */
   private pending: HeightProfile | null = null
+  /** Number of times a profile with a different structure replaced the GPU code. */
+  private structureVersion = 0
 
   /**
    * Creates the grid, storage buffers and compute shader, and wires the material to the buffers.
@@ -148,8 +150,36 @@ export class HeightGridDriver implements MeshDriver {
       .normalize()
 
     this.gpuProfile = new GpuHeightProfile(profile, this.time)
-    this.compute = this.buildCompute(profile)
+    this.compute = this.buildCompute()
     this.setBounds(profile)
+  }
+
+  /**
+   * How many times {@link tick} has rebuilt the GPU code because the wave count or the height map
+   * resolution changed. Nodes from {@link sample} belong to the version current when they were made.
+   */
+  get version(): number {
+    return this.structureVersion
+  }
+
+  /**
+   * Builds TSL nodes that evaluate the current height function at a point of the surface plane.
+   * They read the same uniforms and map buffer as the compute shader that moves the vertices.
+   *
+   * @param u - TSL float `u` coordinate in the mesh's local space.
+   * @param v - TSL float `v` coordinate in the mesh's local space.
+   * @returns Height, gradient and unit normal nodes in the mesh's local space.
+   */
+  sample(u: TslNode, v: TslNode): { height: TslNode; gradient: TslNode; normal: TslNode } {
+    // Inline code, not the WGSL function of the compute shader: three.js reuses a function's code in
+    // later shaders without declaring the uniforms it reads, so each shader evaluates its own copy.
+    const profile = this.gpuProfile
+    const hg = Fn(() => profile.evaluate(u, v))()
+    const normal =
+      this.surface.orientation === 'xz'
+        ? normalize(vec3(hg.y.negate(), 1, hg.z.negate()))
+        : normalize(vec3(hg.y.negate(), hg.z.negate(), 1))
+    return { height: hg.x, gradient: hg.yz, normal }
   }
 
   /**
@@ -190,7 +220,8 @@ export class HeightGridDriver implements MeshDriver {
         this.compute.dispose?.()
         this.gpuProfile.dispose()
         this.gpuProfile = next
-        this.compute = this.buildCompute(profile)
+        this.compute = this.buildCompute()
+        this.structureVersion += 1
       }
       this.setBounds(profile)
     }
@@ -222,17 +253,16 @@ export class HeightGridDriver implements MeshDriver {
   }
 
   /**
-   * Builds the per vertex compute shader for a profile.
+   * Builds the per vertex compute shader for the current {@link gpuProfile}.
    *
-   * @param profile - Validated profile matching {@link gpuProfile}.
    * @returns The compute node.
    */
-  private buildCompute(profile: HeightProfile): TslNode {
+  private buildCompute(): TslNode {
     const [su, sv] = this.surface.segments
     const [w, d] = this.surface.size
     const count = this.vertexCount
     const xz = this.surface.orientation === 'xz'
-    const heightAt = this.gpuProfile.heightFunction(profile.heightMap?.resolution[0], profile.heightMap?.resolution[1])
+    const heightAt = this.gpuProfile.heightFunction()
     const positions = storage(this.positions, 'vec4', count)
     const normals = storage(this.normals, 'vec4', count)
     return Fn(() => {

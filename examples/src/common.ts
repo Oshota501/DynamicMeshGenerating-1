@@ -40,6 +40,24 @@ export function showMessage(text: string): void {
 }
 
 /**
+ * Connects a `<select>` of quality presets to the `?quality` URL option. The select shows the preset
+ * in use, and choosing another one reloads the page with it, keeping the other URL options: presets
+ * change shaders and buffers that are built once at start-up.
+ *
+ * @param select - The select element, or `null` when the page has none.
+ * @param current - Name of the preset in use; must be one of the select's option values.
+ */
+export function installQualitySelect(select: HTMLElement | null, current: string): void {
+  if (!(select instanceof HTMLSelectElement)) return
+  select.value = current
+  select.addEventListener('change', () => {
+    const url = new URL(location.href)
+    url.searchParams.set('quality', select.value)
+    location.assign(url)
+  })
+}
+
+/**
  * Creates the renderer on the WebGPU backend, a lit scene and a camera.
  *
  * @param cameraPosition - Initial camera position.
