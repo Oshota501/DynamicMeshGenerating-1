@@ -221,6 +221,21 @@ export class DynamicInstanceBatch<
   }
 
   /**
+   * Reads back how many instances the latest selection chose, for statistics such as a frame-rate
+   * overlay. This copies four bytes from GPU memory and waits for the GPU, so call it now and then,
+   * not every frame. Batches without a `select` predicate return {@link count} without reading.
+   *
+   * @returns The number of instances the batch draws.
+   * @throws Error when the batch has been disposed.
+   */
+  async readInstanceCount(): Promise<number> {
+    if (this.disposed) throw new Error('this DynamicInstanceBatch has been disposed')
+    if (!this.args) return this.count
+    const bytes = await this.store.renderer.getArrayBufferAsync(this.args, null, ARGS_INSTANCE_COUNT * 4, 4)
+    return new Uint32Array(bytes)[0] ?? 0
+  }
+
+  /**
    * Restores the material's previous `positionNode`, frees the selection buffers and detaches the
    * batch from its instances. Safe to call more than once. Remove the batch from its parent as well;
    * the geometry and the material passed in the options are not disposed.

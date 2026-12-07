@@ -3,3 +3,5 @@ canvas { display: block; }
 #info { position: absolute; top: 10px; left: 12px; color: #12303d; font-size: 14px; }
 #info a { color: #0b4f6c; }
 #message { position: absolute; inset: 40% 10% auto; padding: 16px; background: #fff; border-radius: 8px; color: #8a1c1c; }
+.stats { position: absolute; left: 12px; bottom: 10px; margin: 0; padding: 8px 10px; background: rgba(10, 24, 32, 0.55); color: #e8f1f5; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; border-radius: 6px; white-space: pre; pointer-events: none; }
+.stats:empty { display: none; }

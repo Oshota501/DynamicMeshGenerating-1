@@ -23,28 +23,50 @@ import { DynamicInstances, type DynamicInstanceBatch } from 'dynamic-mesh-genera
 /** Records one check outcome. */
 export type Check = (name: string, ok: boolean, detail?: string) => void
 
-/** Draw calls seen by the GPU, per render pass, in the order the passes began. */
-let passes: string[][] = []
+/** One render pass seen by the GPU: its draw calls and whether it began inside another pass. */
+interface Pass {
+  /** Draw function names in call order. */
+  readonly draws: string[]
+  /** Whether another pass was open when it began (three.js renders shadow maps this way). */
+  readonly nested: boolean
+}
+
+/** Passes recorded during {@link renderAndRead}, in the order they began. */
+let passes: Pass[] = []
+/** The pass record of each pass encoder. */
+const passOf = new WeakMap<object, Pass>()
+/** Number of open passes. */
+let openPasses = 0
 
 /**
  * Wraps the WebGPU draw functions so the checks can count the draw calls that actually reach the
- * GPU (three.js does not count indirect draws in `renderer.info`).
+ * GPU (three.js does not count indirect draws in `renderer.info`). Draws are attributed to the
+ * encoder that issued them, since shadow passes begin while the main pass is open.
  */
 function instrumentDrawCalls(): void {
   const gpu = globalThis as unknown as Record<string, { prototype: Record<string, (...args: unknown[]) => unknown> }>
   const encoder = gpu.GPURenderPassEncoder!.prototype
   for (const name of ['draw', 'drawIndexed', 'drawIndirect', 'drawIndexedIndirect']) {
     const original = encoder[name] as (...args: unknown[]) => unknown
-    encoder[name] = function (this: unknown, ...args: unknown[]) {
-      passes[passes.length - 1]?.push(name)
+    encoder[name] = function (this: object, ...args: unknown[]) {
+      passOf.get(this)?.draws.push(name)
       return original.apply(this, args)
     }
   }
+  const end = encoder.end as (...args: unknown[]) => unknown
+  encoder.end = function (this: object, ...args: unknown[]) {
+    openPasses -= 1
+    return end.apply(this, args)
+  }
   const commands = gpu.GPUCommandEncoder!.prototype
-  const begin = commands.beginRenderPass as (...args: unknown[]) => unknown
+  const begin = commands.beginRenderPass as (...args: unknown[]) => object
   commands.beginRenderPass = function (this: unknown, ...args: unknown[]) {
-    passes.push([])
-    return begin.apply(this, args)
+    const pass = begin.apply(this, args)
+    const record: Pass = { draws: [], nested: openPasses > 0 }
+    openPasses += 1
+    passes.push(record)
+    passOf.set(pass, record)
+    return pass
   }
 }
 
@@ -242,7 +264,7 @@ export async function checkInstancing(renderer: WebGPURenderer, check: Check): P
   )
   check(
     'a batch without selection is one instanced draw call',
-    drawn.passes.length === 1 && drawn.passes[0]!.length === 1 && drawn.passes[0]![0] === 'drawIndexed',
+    drawn.passes.length === 1 && drawn.passes[0]!.draws.join() === 'drawIndexed',
     JSON.stringify(drawn.passes),
   )
 
@@ -299,14 +321,14 @@ export async function checkInstancing(renderer: WebGPURenderer, check: Check): P
     `left ${leftSel.count}/${expectLeft.length}, right ${rightSel.count}/${expectRight.length}`,
   )
   const shaded = await renderAndRead(renderer, shadowScene, camera)
-  const shadowPass = shaded.passes[0] ?? []
-  const mainPass = shaded.passes[shaded.passes.length - 1] ?? []
+  const mainPass = shaded.passes.find((p) => !p.nested)
+  const shadowPass = shaded.passes.find((p) => p.nested)
   check(
     'each selective batch is one indirect draw call per render pass, shadow pass included',
     shaded.passes.length === 2 &&
-      shadowPass.filter((d) => d === 'drawIndexedIndirect').length === 2 &&
-      mainPass.filter((d) => d === 'drawIndexedIndirect').length === 2 &&
-      mainPass.length === 3,
+      shadowPass?.draws.join() === 'drawIndexedIndirect,drawIndexedIndirect' &&
+      mainPass?.draws.filter((d) => d === 'drawIndexedIndirect').length === 2 &&
+      mainPass.draws.length === 3,
     JSON.stringify(shaded.passes),
   )
   // Instance 0 (x -3.5, left), instance 6 (x 2.5, kind 0: right batch), instance 7 (x 3.5, kind 1: no batch).

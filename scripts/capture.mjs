@@ -2,7 +2,7 @@
  * Renders the examples in headless Chrome (WebGPU on SwiftShader, no GPU needed) and writes the
  * README images to docs/images/. Start the examples first with `npm run examples`.
  *
- * Usage: node scripts/capture.mjs [sea|wall|spheres|blackhole|physics ...]
+ * Usage: node scripts/capture.mjs [sea|wall|spheres|blackhole|physics|forest ...]
  * Environment: EXAMPLES_URL (default http://localhost:5173), CHROME_PATH (default /usr/bin/google-chrome).
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -16,7 +16,7 @@ const base = process.env.EXAMPLES_URL ?? 'http://localhost:5173'
 /** Chrome executable. */
 const executablePath = process.env.CHROME_PATH ?? '/usr/bin/google-chrome'
 /** Examples to capture. */
-const only = new Set(process.argv.slice(2).length ? process.argv.slice(2) : ['sea', 'wall', 'spheres', 'blackhole', 'physics'])
+const only = new Set(process.argv.slice(2).length ? process.argv.slice(2) : ['sea', 'wall', 'spheres', 'blackhole', 'physics', 'forest'])
 /** Chrome flags that enable WebGPU on the SwiftShader software Vulkan driver. */
 const args = [
   '--enable-unsafe-webgpu',
@@ -131,6 +131,12 @@ try {
     await still(physics, 6, 'docs/images/physics.png')
     await gif(physics, 0, 8, 48, 166, 'docs/images/physics.gif')
     await physics.close()
+  }
+  if (only.has('forest')) {
+    const forest = await open(browser, 'forest', 960, 540)
+    await still(forest, 6, 'docs/images/forest.png')
+    await gif(forest, 4, 10, 36, 166, 'docs/images/forest.gif')
+    await forest.close()
   }
 } finally {
   await browser.close()
