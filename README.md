@@ -14,6 +14,10 @@ TypeScript と Three.js の `WebGPURenderer` を使い、数値で定義した�
 | --- | --- |
 | ![風に揺れる森](spec/images/forest.gif) | ![雨と二滴の合体](spec/images/rain.gif) |
 
+| [夕暮れの湖（Mirror Lake）](examples/README.md#夕暮れの湖mirror-lake) — 波の法線で揺らす雪山と鳥居の映り込み |
+| --- |
+| ![雪山の前を鳥が横切り、夕日と鳥居が湖面で揺れる](spec/images/mirror-lake.gif) |
+
 上の画像は `examples/` のサンプルを実際に WebGPU で描画したものです（[撮影方法](#readme-の画像を撮り直す)）。
 
 ## 概要
@@ -107,7 +111,7 @@ renderer.setAnimationLoop((timeMs) => {
 
 ## サンプル
 
-`examples/` に WebGPU 対応ブラウザーで動く 8 つのサンプルがあります。
+`examples/` に WebGPU 対応ブラウザーで動く 9 つのサンプルがあります。
 
 ```sh
 npm install
@@ -121,6 +125,7 @@ npm run examples   # http://localhost:5173/ を開く
 | 融合して分離する二つの球 | `spheres.html` | `fromSdf()` と `smoothUnion` による二つの球が近づいて一つの表面につながり、離れると再び二つに分かれる。 |
 | ブラックホール | `blackhole.html` | シュワルツシルト・ブラックホールの影（事象の地平面）と、その周りを回る降着円盤。円盤の奥側が光の曲がりで影の上下に回り込んで見え、背景の星は影の周りで円弧状に引き伸ばされる。円盤のガス密度は `xz` 高さ場の `DynamicMeshGenerator` で毎フレーム生成する。 |
 | 颯爽とした草原 | `grassland.html` | ハイトマップから生成した緑の丘を、風になびく草の葉が覆う。大気散乱の青空にボリュームの積雲が流れ、丘に雲の影を落とす。4K／8K の PNG を保存できる（[詳細](examples/README.md#草原のサンプル)）。 |
+| 夕暮れの湖（Mirror Lake） | `mirror-lake.html` | 夕日を浴びた雪山と朱色の鳥居が湖に映り、波とともに揺れる。上空を鳥の群れが横切る。表示中の風景を PNG で保存できる（[詳細](examples/README.md#夕暮れの湖mirror-lake)）。 |
 | 波打つ床を転がる球 | `physics.html` | `DynamicMeshCollider` が床と同じ高さ場から接触を計算し、球が弾んで傾きに沿って転がり、うねりに押し上げられる（[詳細](spec/collision.md#サンプル)）。 |
 | 風に揺れる森 | `forest.html` | 高さ場の地形に 12,000 本の針葉樹と広葉樹が立ち、進んでくる突風で揺れる。揺れの状態は GPU 上で更新し、影も一緒に揺れる。樹種 2 × LOD 2 の 4 バッチがそれぞれ 1 つのレンダーパスにつき 1 回の描画命令で描かれ、右上に本数・LOD・描画命令の数・影・解像度・フレーム時間・GPU を表示する（[詳細](examples/README.md#森のサンプル)）。 |
 | 雨と二滴の合体 | `rain.html` | 弱い重力で落下速度の異なる 2 万粒の雨が GPU で更新され、近くは球、遠くは細い筋で描かれる。手前では速い粒が遅い粒に追いつき、二滴の周りだけを `fromSdf()` と `smoothUnion` で三角形化して一滴に丸め、そのまま画面外へ落ちていく（[詳細](examples/README.md#雨のサンプル)）。 |
@@ -143,7 +148,7 @@ npm run test:package  # npm pack した配布物を空のプロジェクトに�
 
 ```sh
 npm run examples &          # サンプルを起動
-npm run capture             # spec/images/ に PNG と GIF を書き出す（sea / wall / spheres / blackhole / physics / forest / rain を個別に指定可）
+npm run capture             # spec/images/ に PNG と GIF を書き出す（sea / wall / spheres / blackhole / physics / forest / rain / mirror-lake を個別に指定可）
 ```
 
 ## 目次
@@ -159,6 +164,8 @@ npm run capture             # spec/images/ に PNG と GIF を書き出す（sea
 9. [実装規約とサンプル要件](spec/development.md) — 英語の TSDoc／JSDoc、`index.ts`、実行可能なサンプル
 
 ## 静止画
+
+[![夕暮れの湖に映る雪山と鳥居](spec/images/mirror-lake.png)](examples/README.md#夕暮れの湖mirror-lake)
 
 | 海 | 壁（編集前） | 壁（編集後） |
 | --- | --- | --- |

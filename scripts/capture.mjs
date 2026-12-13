@@ -1,9 +1,9 @@
 /**
- * Renders the examples in headless Chrome (WebGPU on SwiftShader, no GPU needed) and writes the
+ * Renders the examples in headless Chrome (WebGPU on Metal or SwiftShader) and writes the
  * README images to spec/images/. Start the examples first with `npm run examples`.
  *
- * Usage: node scripts/capture.mjs [sea|wall|spheres|blackhole|physics|forest|rain ...]
- * Environment: EXAMPLES_URL (default http://localhost:5173), CHROME_PATH (default /usr/bin/google-chrome).
+ * Usage: node scripts/capture.mjs [sea|wall|spheres|blackhole|physics|forest|rain|mirror-lake ...]
+ * Environment: EXAMPLES_URL (default http://localhost:5173), CHROME_PATH (platform default).
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -14,19 +14,20 @@ const { GIFEncoder, applyPalette, quantize } = gifenc
 /** Examples server URL. */
 const base = process.env.EXAMPLES_URL ?? 'http://localhost:5173'
 /** Chrome executable. */
-const executablePath = process.env.CHROME_PATH ?? '/usr/bin/google-chrome'
+const executablePath = process.env.CHROME_PATH ?? (process.platform === 'darwin'
+  ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  : '/usr/bin/google-chrome')
 /** Examples to capture. */
-const only = new Set(process.argv.slice(2).length ? process.argv.slice(2) : ['sea', 'wall', 'spheres', 'blackhole', 'physics', 'forest', 'rain'])
-/** Chrome flags that enable WebGPU on the SwiftShader software Vulkan driver. */
+const only = new Set(process.argv.slice(2).length ? process.argv.slice(2) : ['sea', 'wall', 'spheres', 'blackhole', 'physics', 'forest', 'rain', 'mirror-lake'])
+/** Use the native Metal backend on macOS. Forcing Vulkan there causes a WebGL fallback. */
 const args = [
   '--enable-unsafe-webgpu',
-  '--enable-features=Vulkan,WebGPUService',
-  '--use-angle=vulkan',
-  '--use-vulkan=swiftshader',
   '--enable-unsafe-swiftshader',
   '--ignore-gpu-blocklist',
-  '--no-sandbox',
 ]
+if (process.platform !== 'darwin') {
+  args.push('--enable-features=Vulkan,WebGPUService', '--use-angle=vulkan', '--use-vulkan=swiftshader', '--no-sandbox')
+}
 
 /**
  * Opens an example page and waits until it exposes `window.capture`.
@@ -71,8 +72,9 @@ async function still(tab, t, file) {
  * @param {string} file - Output path.
  * @param {number} [width] - Frame width in CSS pixels.
  * @param {number} [height] - Frame height in CSS pixels.
+ * @param {number} [blend] - Extra frames to dissolve into the start of a fixed-camera loop.
  */
-async function gif(tab, t0, t1, frames, delayMs, file, width = 480, height = 270) {
+async function gif(tab, t0, t1, frames, delayMs, file, width = 480, height = 270, blend = 0) {
   const size = tab.viewportSize()
   await tab.setViewportSize({ width, height })
   await tab.waitForTimeout(500)
@@ -80,12 +82,36 @@ async function gif(tab, t0, t1, frames, delayMs, file, width = 480, height = 270
   // Warm up once at the new size so the first recorded frame is complete.
   await tab.evaluate((time) => window.capture(time, true), t0)
   const encoder = GIFEncoder()
+  const step = (t1 - t0) / frames
+  let palette, previous
   for (let i = 0; i < frames; i++) {
-    const t = t0 + ((t1 - t0) * i) / frames
+    const t = t0 + step * i
     const b64 = await tab.evaluate((time) => window.capture(time, true), t)
     const rgba = new Uint8Array(Buffer.from(b64, 'base64'))
-    const palette = quantize(rgba, 256)
-    encoder.writeFrame(applyPalette(rgba, palette), frame.width, frame.height, { palette, delay: delayMs })
+    if (!blend) {
+      const colors = quantize(rgba, 256)
+      encoder.writeFrame(applyPalette(rgba, colors), frame.width, frame.height, { palette: colors, delay: delayMs })
+      continue
+    }
+    // Cross-fade into the moments just before the first frame so motion never reverses.
+    if (i >= frames - blend) {
+      const head = await tab.evaluate((time) => window.capture(time, true), t0 + (i - frames) * step)
+      const next = Buffer.from(head, 'base64')
+      const weight = (i - frames + blend + 1) / (blend + 1)
+      for (let j = 0; j < rgba.length; j++) rgba[j] = Math.round(rgba[j] * (1 - weight) + next[j] * weight)
+    }
+    // A shared palette keeps the sky steady. Index 255 retains unchanged pixels between frames.
+    palette ??= quantize(rgba, 255)
+    const pixels = applyPalette(rgba, palette)
+    const delta = pixels.slice()
+    if (previous) {
+      for (let j = 0; j < pixels.length; j++) if (pixels[j] === previous[j]) delta[j] = 255
+    }
+    encoder.writeFrame(delta, frame.width, frame.height, {
+      palette: previous ? undefined : [...palette, [0, 0, 0]],
+      delay: delayMs, transparent: !!previous, transparentIndex: 255, dispose: 1,
+    })
+    previous = pixels
   }
   encoder.finish()
   writeFileSync(file, encoder.bytes())
@@ -127,6 +153,12 @@ try {
     const above = await open(browser, 'blackhole', 960, 540, '&elevation=35')
     await still(above, 2, 'spec/images/blackhole-above.png')
     await above.close()
+  }
+  if (only.has('mirror-lake')) {
+    const lake = await open(browser, 'mirror-lake', 1280, 720)
+    await still(lake, 2, 'spec/images/mirror-lake.png')
+    await gif(lake, 2, 7.76, 72, 80, 'spec/images/mirror-lake.gif', 768, 432, 8)
+    await lake.close()
   }
   if (only.has('physics')) {
     const physics = await open(browser, 'physics', 960, 540)
