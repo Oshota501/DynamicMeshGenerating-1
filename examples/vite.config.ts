@@ -27,6 +27,7 @@ export default defineConfig({
         blackhole: resolve(here, 'blackhole.html'),
         grassland: resolve(here, 'grassland.html'),
         'mirror-lake': resolve(here, 'mirror-lake.html'),
+        'aurora-fjord': resolve(here, 'aurora-fjord.html'),
         physics: resolve(here, 'physics.html'),
         forest: resolve(here, 'forest.html'),
         rain: resolve(here, 'rain.html'),
