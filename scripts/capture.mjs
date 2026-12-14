@@ -2,7 +2,7 @@
  * Renders the examples in headless Chrome (WebGPU on Metal or SwiftShader) and writes the
  * README images to spec/images/. Start the examples first with `npm run examples`.
  *
- * Usage: node scripts/capture.mjs [sea|wall|spheres|blackhole|physics|forest|rain|mirror-lake ...]
+ * Usage: node scripts/capture.mjs [sea|wall|spheres|blackhole|physics|forest|rain|mirror-lake|aurora-fjord ...]
  * Environment: EXAMPLES_URL (default http://localhost:5173), CHROME_PATH (platform default).
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -18,7 +18,7 @@ const executablePath = process.env.CHROME_PATH ?? (process.platform === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   : '/usr/bin/google-chrome')
 /** Examples to capture. */
-const only = new Set(process.argv.slice(2).length ? process.argv.slice(2) : ['sea', 'wall', 'spheres', 'blackhole', 'physics', 'forest', 'rain', 'mirror-lake'])
+const only = new Set(process.argv.slice(2).length ? process.argv.slice(2) : ['sea', 'wall', 'spheres', 'blackhole', 'physics', 'forest', 'rain', 'mirror-lake', 'aurora-fjord'])
 /** Use the native Metal backend on macOS. Forcing Vulkan there causes a WebGL fallback. */
 const args = [
   '--enable-unsafe-webgpu',
@@ -159,6 +159,13 @@ try {
     await still(lake, 2, 'spec/images/mirror-lake.png')
     await gif(lake, 2, 7.76, 72, 80, 'spec/images/mirror-lake.gif', 768, 432, 8)
     await lake.close()
+  }
+  if (only.has('aurora-fjord')) {
+    // The still catches a meteor; the GIF follows the folds of the aurora through it.
+    const fjord = await open(browser, 'aurora-fjord', 1280, 720)
+    await still(fjord, 27.55, 'spec/images/aurora-fjord.png')
+    await gif(fjord, 24.4, 30.4, 72, 83, 'spec/images/aurora-fjord.gif', 768, 432, 8)
+    await fjord.close()
   }
   if (only.has('physics')) {
     const physics = await open(browser, 'physics', 960, 540)

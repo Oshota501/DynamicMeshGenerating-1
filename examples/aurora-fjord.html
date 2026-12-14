@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aurora Fjord · dynamic-mesh-generating</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <style>
+      html, body { background: #030812; }
+      footer {
+        position: absolute; inset: auto 0 0; padding: 60px 3vw max(3vh, env(safe-area-inset-bottom));
+        display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        background: linear-gradient(transparent, #02060fb8); color: #e8f4ff;
+        pointer-events: none; font-size: 13px;
+      }
+      footer div { display: flex; align-items: center; gap: 10px; }
+      a, button { color: inherit; pointer-events: auto; }
+      a { padding: 8px 2px; text-underline-offset: 4px; }
+      strong { font: 23px Georgia, serif; letter-spacing: 0.025em; margin: 0 10px; }
+      span { opacity: 0.85; }
+      button {
+        background: #03081266; border: 1px solid #e8f4ff80; border-radius: 24px;
+        min-width: 70px; padding: 9px 16px; font: inherit; cursor: pointer;
+      }
+      button:hover { background: #030812cc; }
+      #notice {
+        position: absolute; left: 12px; top: 12px; max-width: min(36em, calc(100% - 48px));
+        padding: 6px 10px; border-radius: 6px; background: #030812cc; color: #f0d58c;
+        font-size: 12px; line-height: 1.4; white-space: pre-line; cursor: pointer;
+      }
+      @media (max-width: 820px) { span { display: none; } }
+      @media (max-width: 420px) { strong { display: none; } }
+    </style>
+  </head>
+  <body>
+    <footer>
+      <div>
+        <a href="./index.html">← Examples</a>
+        <strong>Aurora Fjord</strong>
+        <span>Drag to orbit · Scroll to zoom · Double-click to reset</span>
+      </div>
+      <div>
+        <button id="toggle" type="button" title="Play or pause (Space)">Pause</button>
+        <button id="save" type="button">Save PNG</button>
+      </div>
+    </footer>
+    <div id="message" hidden></div>
+    <div id="notice" role="status" hidden></div>
+    <script type="module" src="./src/aurora-fjord/index.ts"></script>
+  </body>
+</html>
